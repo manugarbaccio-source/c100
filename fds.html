@@ -347,11 +347,11 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
   if(!n){progPane.innerHTML=`<p class="empty">Todavía no hay temas para el ${esc(dm(new Date(target)))}. Buscá el de apertura y tocá <b>+ Agregar a la programación</b>. Arranca a las ${hm(startOf(target))}.</p>`;return}
   let h=`<div class="psum"><b>${esc(dm(new Date(target)))} · ${hm(startOf(target))} a ${END===25*3600?'01:00':hm(END).replace('00:00','24:00')}</b><span>${n} temas · ${fdur(total)} · termina ${hm(START+total)}</span><span class="${falta>=0?'ok':'over'}">${falta>=0?'faltan '+fdur(falta):'te pasaste '+fdur(-falta)}</span>
     <button type="button" class="btn" id="pcopy">Copiar programación</button></div>`;
-  let blk=null;h+='<div class="plist">';
+  let blk=null,nb=0;h+='<div class="plist">';
   it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
-    if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
+    if(b!==blk){blk=b;nb=0;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
     const m=byI.get(x.i),r=x.i!=null?rules(x.i).filter(s=>s!=='ya está en este programa'):[];
-    h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph"><span class="pn">${k+1}</span>${hm(x.start)}</span>
+    h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph"><span class="pn">${++nb}</span>${hm(x.start)}</span>
       <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
       <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>`});
