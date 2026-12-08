@@ -5,7 +5,7 @@
   "lang": "es-AR",
   "start_url": "/c100/",
   "scope": "/c100/",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#0c0f1a",
   "theme_color": "#0c0f1a",
   "icons": [
