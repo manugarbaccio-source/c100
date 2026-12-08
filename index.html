@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C100 · Qué va después</title>
+<meta name="claude:search" content="Herramienta para musicalizar una radio: escribís un tema del catálogo y muestra qué temas pueden ir después según cómo los relaciona Tidal, con BPM y cuándo salió cada uno al aire. Permite subir la programación emitida en CSV para marcar lo que ya sonó. Parecido a un buscador de transiciones para DJ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: consola de musicalizador, de noche; directa y rápida.
+   IDEA: la ficha de un tema con la lista de "lo que puede ir después", como un cue sheet.
+   PICTURE: el buscador y la lista de sugeridas son la pantalla.
+   COLOUR and TYPE: azul noche, tinta blanca cálida, coral para lo que combina; Archivo + Inter.
+   LAYOUT: barra arriba, buscador grande, ficha del tema, lista; subir CSV en un panel. */
+:root{color-scheme:dark;--bg:#0c0f1a;--bg2:#141a2b;--bg3:#1b2338;--line:#283250;--ink:#f3efe8;--mute:#9aa3b8;--acc:#ff6b57;--ok:#5fd48c;--warn:#ffcf5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px max(4vw,14px);border-bottom:1px solid var(--line);background:#0e1220}
+.top h1{font-size:22px;font-weight:800}.top h1 span{color:var(--acc)}
+.stat{color:var(--mute);font-size:14px}
+.btn{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1a0d0a}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 60px}
+.search{position:relative}
+.search input{width:100%;font-size:20px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--bg2)}
+.drop{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;z-index:5;box-shadow:0 12px 30px #0008}
+.drop button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 16px;cursor:pointer}
+.drop button[aria-selected=true],.drop button:hover{background:var(--bg3)}
+.drop small{color:var(--mute);margin-left:8px}
+.hint{color:var(--mute);font-size:14px;margin:8px 2px 0}
+.trail{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:18px 0 0;font-size:14px}
+.trail button{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.trail .cur{border-color:var(--acc)}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:18px}
+.card h2{font-size:clamp(24px,3.4vw,34px);line-height:1.08}
+.who{color:var(--mute);font-size:18px;margin-top:2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tag{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.aired{margin-top:12px;font-size:15px}
+.aired b{color:var(--warn)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:26px 0 8px}
+.bar h3{font-size:20px}
+.bar label{color:var(--mute);font-size:14px;display:flex;gap:8px;align-items:center}
+.bar select{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px}
+.list{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr) 92px 210px;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;background:var(--bg)}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--bg2)}
+.row.old{opacity:.55}
+.lvl{font-size:13px;font-weight:600;border-radius:6px;padding:3px 8px;text-align:center;white-space:nowrap}
+.l2{background:#ff6b5733;color:#ffb3a8}.l1{background:#4fc3f726;color:#a9e2fb}.l0{background:#ffffff12;color:var(--mute)}
+.nm b{font-weight:600}.nm small{display:block;color:var(--mute);font-size:13px}
+.bpm{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.bpm small{display:block;color:var(--mute);font-size:12px}
+.when{font-size:14px;text-align:right}.when small{display:block;color:var(--mute);font-size:12px}
+.never{color:var(--ok)}
+.recent{color:var(--warn)}
+.fuera{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-top:8px}
+.fuera div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.fuera small{color:var(--mute)}
+.empty{color:var(--mute);padding:30px 4px}
+dialog{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(720px,94vw);padding:0}
+dialog::backdrop{background:#000a}
+.dlg{padding:20px 22px}
+.dlg h3{font-size:22px;margin-bottom:6px}
+.dlg p{color:var(--mute);margin:6px 0 14px}
+.drop-zone{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center}
+.files{margin-top:16px;font-size:14px}
+.files div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.files button{background:none;border:0;color:var(--acc);cursor:pointer;min-height:32px}
+.msg{margin-top:12px;font-size:14px}
+.msg ul{margin:6px 0 0;padding-left:20px;color:var(--mute);max-height:160px;overflow:auto}
+.note{color:var(--mute);font-size:13px;margin-top:30px}
+.login{max-width:460px;margin:12vh auto;padding:0 18px}.login h1{font-size:30px;font-weight:800}.login h1 span{color:var(--acc)}
+.login p{color:var(--mute)}.login form{display:flex;gap:8px;flex-wrap:wrap}.login input{flex:1 1 220px;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);min-height:44px}
+.lmsg{min-height:1.5em}.loading{color:var(--mute);text-align:center;margin-top:30vh}
+.out{background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline;min-height:44px}
+@media(max-width:700px){.row{grid-template-columns:78px minmax(0,1fr) 64px;}.row .when{grid-column:2/4;text-align:left}.top h1{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="login" class="login" hidden>
+  <h1>C100 <span>·</span> Qué va después</h1>
+  <p>Ingresá tu mail y te mandamos un link para entrar. Solo pueden entrar los mails habilitados.</p>
+  <form id="lf"><input id="lmail" type="email" required autocomplete="email" placeholder="tu@mail.com" aria-label="Mail"><button class="btn pri" type="submit">Mandarme el link</button></form>
+  <p id="lmsg" class="lmsg" aria-live="polite"></p>
+</section>
+<div id="loading" class="loading">Cargando…</div>
+<div id="app" hidden>
+<header class="top">
+  <h1>C100 <span>·</span> Qué va después</h1>
+  <span class="stat" id="stat"></span>
+  <span><button class="btn pri" id="upBtn" type="button">Subir programación (CSV)</button> <button class="out" id="logout" type="button">Salir</button></span>
+</header>
+<main>
+  <div class="search">
+    <input id="q" type="search" autocomplete="off" placeholder="Escribí un tema o artista y apretá Enter" aria-label="Buscar tema o artista">
+    <div class="drop" id="drop" hidden role="listbox"></div>
+  </div>
+  <p class="hint">Tocá cualquier sugerencia para seguir desde ella: arriba se va armando el bloque.</p>
+  <div class="trail" id="trail"></div>
+  <div id="view"></div>
+  <p class="note" id="foot"></p>
+</main>
+
+<dialog id="dlg"><div class="dlg">
+  <h3>Subir programación emitida</h3>
+  <p>CSV con columnas de fecha, hora, artista y tema (o una columna "Artista - Tema"). Los temas de 00:00 a 05:59 cuentan para el programa del día anterior.</p>
+  <div class="drop-zone"><input type="file" id="file" accept=".csv,text/csv" multiple aria-label="Elegir archivo CSV"></div>
+  <div class="msg" id="upMsg"></div>
+  <div class="files" id="files"></div>
+  <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn" type="button" id="close">Cerrar</button></div>
+</div></dialog>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+async function init(D){
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=D.temas, byI=new Map(T.map(t=>[t.i,t]));
+const norm=s=>String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,' ').split(' - ')[0].replace(/\b(feat|ft|featuring)\b.*$/,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const key=x=>String(x||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’`´.]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const normA=s=>norm(String(s||'').split(/,|&| x | y | and /i)[0]);
+for(const t of T){t.nt=norm(t.t);t.na=normA(t.a);t.s=key(t.a+' '+t.t)}
+const byTitle=new Map();for(const t of T){(byTitle.get(t.nt)||byTitle.set(t.nt,[]).get(t.nt)).push(t)}
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+
+/* ---------- emisiones (en la base) ---------- */
+let store={files:[],plays:[]};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+async function loadAll(){
+  const fa=await sb.from('archivos').select('id,nombre,filas,reconocidos,created_at').order('created_at');
+  if(fa.error)throw fa.error;
+  store.files=fa.data.map(f=>({id:f.id,name:f.nombre,n:f.filas,ok:f.reconocidos,at:Date.parse(f.created_at)}));
+  const plays=[];
+  for(let from=0;;from+=1000){const r=await sb.from('emisiones').select('archivo_id,tema_i,artista,tema,sale_at,programa').order('id').range(from,from+999);
+    if(r.error)throw r.error;for(const p of r.data)plays.push({i:p.tema_i,a:p.artista,t:p.tema,ts:Date.parse(p.sale_at),prog:+new Date(p.programa+'T12:00:00'),f:p.archivo_id});
+    if(r.data.length<1000)break}
+  store.plays=plays;index()}
+let playsBy=new Map();
+function index(){playsBy=new Map();for(const p of store.plays){if(p.i==null)continue;(playsBy.get(p.i)||playsBy.set(p.i,[]).get(p.i)).push(p)}
+  for(const l of playsBy.values())l.sort((a,b)=>b.ts-a.ts)}
+await loadAll();
+const now=()=>Date.now();
+function fmtPlay(p){const d=new Date(p.ts);const pd=new Date(p.prog);
+  const hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return `${DIAS[pd.getDay()]} ${String(pd.getDate()).padStart(2,'0')}/${String(pd.getMonth()+1).padStart(2,'0')} · ${hh}`}
+function ago(p){const a=new Date(p.prog),b=new Date();a.setHours(12,0,0,0);b.setHours(12,0,0,0);const d=Math.round((b-a)/864e5);return d<=0?'hoy':d===1?'ayer':`hace ${d} días`}
+
+/* ---------- buscador ---------- */
+const q=document.getElementById('q'),drop=document.getElementById('drop');
+let hits=[],hi=0;
+function find(s){s=key(s);if(!s)return[];
+  const w=s.split(/\s+/);const r=T.filter(t=>w.every(x=>t.s.includes(x)));
+  r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||((b.co.length>0)-(a.co.length>0))||a.s.localeCompare(b.s));return r.slice(0,8)}
+function showDrop(){if(!hits.length){drop.hidden=true;return}
+  drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${esc(t.c)}</small></button>`).join('');drop.hidden=false}
+q.addEventListener('input',()=>{hits=find(q.value);hi=0;showDrop()});
+q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showDrop();e.preventDefault()}
+  else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showDrop();e.preventDefault()}
+  else if(e.key==='Enter'){if(!hits.length)hits=find(q.value);if(hits.length){pick(hits[hi].i,true)}else{view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo. Probá con menos palabras o solo el artista.</p>`}}
+  else if(e.key==='Escape'){drop.hidden=true}});
+drop.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,true)});
+document.addEventListener('click',e=>{if(!e.target.closest('.search'))drop.hidden=true});
+
+/* ---------- vista del tema ---------- */
+const view=document.getElementById('view'),trailEl=document.getElementById('trail');
+let cur=null,trail=[],hideDays=0;
+function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];
+  if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}
+  render();window.scrollTo({top:0,behavior:'smooth'})}
+function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class="never">No salió</span>`;
+  const p=l[0];return `<span class="${now()-p.ts<7*864e5?'recent':''}">${esc(fmtPlay(p))}</span><small>${ago(p)}${l.length>1?` · ${l.length} veces`:''}</small>`}
+function render(){
+  trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join('')+
+    `<button type="button" id="copy">Copiar bloque</button>`:'';
+  if(cur==null){view.innerHTML=`<p class="empty">Buscá un tema para ver qué puede ir después.</p>`;return}
+  const t=byI.get(cur),l=playsBy.get(cur)||[];
+  const fam=t.f!=null?D.fams[t.f]:'';
+  let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
+  <div class="tags"><span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${fam?`<span class="tag">Familia Tidal: ${esc(fam)}</span>`:''}</div>
+  <div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${l.slice(0,4).map(p=>esc(fmtPlay(p))+' ('+ago(p)+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
+  if(!t.co.length){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`;return}
+  let rows=t.co.map(([j,lv],rank)=>{const m=byI.get(j),pl=playsBy.get(j),last=pl&&pl[0]?pl[0].ts:0;
+    const recent=last&&now()-last<(hideDays||7)*864e5;return{m,lv,rank,last,recent}});
+  if(hideDays)rows=rows.filter(r=>!r.recent);
+  rows.sort((a,b)=>(a.recent-b.recent)||(b.lv-a.lv)||(a.rank-b.rank));
+  h+=`<div class="bar"><h3>Pueden ir después (${rows.length})</h3><label>Mostrar
+   <select id="hide"><option value="0"${!hideDays?' selected':''}>todos (los que salieron hace poco van al final)</option><option value="1"${hideDays==1?' selected':''}>ocultar los que salieron hoy</option><option value="7"${hideDays==7?' selected':''}>ocultar los de la última semana</option><option value="14"${hideDays==14?' selected':''}>ocultar los de las últimas 2 semanas</option></select></label></div>
+  <div class="list">${rows.map(r=>{const m=r.m,d=(m.b&&t.b)?m.b-t.b:null;
+    return `<div class="row ${r.recent?'old':''}" tabindex="0" role="button" data-i="${m.i}"><span class="lvl l${r.lv}">${['Parecido','Bien','Muy bien'][r.lv]}</span>
+    <span class="nm"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span>
+    <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span>
+    <span class="when">${airedTxt(m.i)}</span></div>`}).join('')||'<p class="empty" style="padding:16px">Todas las sugeridas salieron en ese período.</p>'}</div>`;
+  if(t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></div>`).join('')}</div>`;
+  view.innerHTML=h;
+}
+view.addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
+view.addEventListener('keydown',e=>{const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
+view.addEventListener('change',e=>{if(e.target.id==='hide'){hideDays=+e.target.value;render()}});
+trailEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='copy'){const txt=trail.map((i,k)=>{const t=byI.get(i);return `${k+1}. ${t.a} - ${t.t}${t.b?' ('+t.b+' BPM)':''}`}).join('\n');
+    try{await navigator.clipboard.writeText(txt);b.textContent='Copiado ✓'}catch(err){b.textContent='No se pudo copiar'}setTimeout(()=>b.textContent='Copiar bloque',1800);return}
+  cur=+b.dataset.i;render()});
+
+/* ---------- CSV ---------- */
+const dlg=document.getElementById('dlg'),upMsg=document.getElementById('upMsg');
+document.getElementById('upBtn').addEventListener('click',()=>{upMsg.innerHTML='';files();dlg.showModal()});
+document.getElementById('close').addEventListener('click',()=>dlg.close());
+function splitCSV(text){const d=(text.split('\n')[0].match(/;/g)||[]).length>(text.split('\n')[0].match(/,/g)||[]).length?';':(text.split('\n')[0].includes('\t')?'\t':',');
+  const rows=[];let row=[],f='',qt=false;
+  for(let k=0;k<text.length;k++){const c=text[k];
+    if(qt){if(c==='"'){if(text[k+1]==='"'){f+='"';k++}else qt=false}else f+=c}
+    else if(c==='"')qt=true;else if(c===d){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[k+1]==='\n')k++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+function col(h,names){const n=h.map(x=>x.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().trim());for(const w of names){const k=n.findIndex(x=>x===w||x.startsWith(w));if(k>=0)return k}return -1}
+function parseDate(s){s=String(s||'').trim();let m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(m){let y=+m[3];if(y<100)y+=2000;return new Date(y,+m[2]-1,+m[1])}
+  m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);return null}
+function parseTime(s){const m=String(s||'').match(/(\d{1,2}):(\d{2})/);return m?[+m[1],+m[2]]:null}
+function match(a,t){const nt=norm(t),na=normA(a);const c=byTitle.get(nt)||[];
+  let r=c.find(x=>x.na===na)||c.find(x=>na&&(x.na.includes(na)||na.includes(x.na)));if(r)return r;
+  if(c.length===1&&!na)return c[0];
+  return T.find(x=>x.na===na&&nt&&(x.nt.startsWith(nt)||nt.startsWith(x.nt)))||null}
+document.getElementById('file').addEventListener('change',async e=>{
+  const out=[];
+  for(const f of e.target.files){const text=await f.text();const rows=splitCSV(text.replace(/^﻿/,''));if(rows.length<2){out.push(`<p>${esc(f.name)}: vacío.</p>`);continue}
+    const h=rows[0];const cF=col(h,['fecha','dia','date']),cH=col(h,['hora','horario','time','inicio']),cA=col(h,['artista','interprete','artist']),cT=col(h,['tema','titulo','cancion','title','track']);
+    if(cH<0||(cT<0&&cA<0)){out.push(`<p>${esc(f.name)}: no encontré las columnas. Necesito al menos <b>hora</b> y <b>tema</b> (y si se puede <b>fecha</b> y <b>artista</b>). Encabezados que vi: ${esc(h.join(' | '))}</p>`);continue}
+    let fileDate=null;const fm=f.name.match(/(\d{1,2})[\-_.](\d{1,2})[\-_.](\d{2,4})|(\d{4})[\-_.](\d{1,2})[\-_.](\d{1,2})/);
+    if(fm)fileDate=fm[4]?new Date(+fm[4],+fm[5]-1,+fm[6]):new Date((+fm[3]<100?2000:0)+(+fm[3]),+fm[2]-1,+fm[1]);
+    const id=f.name+'|'+Date.now();let ok=0;const miss=[];const plays=[];let prev=null;
+    for(const r of rows.slice(1)){let a=cA>=0?r[cA]:'',t=cT>=0?r[cT]:'';if(cA<0||cT<0){const s=(t||a).split(' - ');a=s[0];t=s.slice(1).join(' - ')||s[0]}
+      const tm=parseTime(r[cH]);const day=cF>=0?parseDate(r[cF]):fileDate;if(!tm||!day||!t.trim()){continue}
+      const ts=new Date(day.getFullYear(),day.getMonth(),day.getDate(),tm[0],tm[1]);
+      // si el archivo no trae fecha por fila y pasamos de 23 a 00, es el día siguiente
+      if(cF<0&&prev!=null&&tm[0]<6&&prev>=12)ts.setDate(ts.getDate()+1);
+      if(cF<0)prev=tm[0];
+      const prog=new Date(ts);if(ts.getHours()<6)prog.setDate(prog.getDate()-1);prog.setHours(12,0,0,0);
+      const m=match(a,t);if(m)ok++;else miss.push(`${a} - ${t}`);
+      plays.push({i:m?m.i:null,a,t,ts:+ts,prog:+prog,f:id})}
+    if(!plays.length){out.push(`<p>${esc(f.name)}: no pude leer filas con fecha y hora${cF<0&&!fileDate?'. El archivo no trae columna de fecha ni fecha en el nombre (por ejemplo prog_05-12-2026.csv)':''}.</p>`);continue}
+    if(store.files.some(x=>x.name===f.name)&&!confirm(`Ya subiste un archivo llamado "${f.name}". ¿Lo cargo igual?`)){out.push(`<p>${esc(f.name)}: no lo cargué (ya estaba).</p>`);continue}
+    try{let r=await sb.from('archivos').insert({id,nombre:f.name,filas:plays.length,reconocidos:ok});if(r.error)throw r.error;
+      const rows2=plays.map(p=>({archivo_id:id,tema_i:p.i,artista:p.a,tema:p.t,sale_at:new Date(p.ts).toISOString(),programa:ymd(new Date(p.prog))}));
+      for(let k=0;k<rows2.length;k+=500){r=await sb.from('emisiones').insert(rows2.slice(k,k+500));if(r.error)throw r.error}}
+    catch(err){out.push(`<p>${esc(f.name)}: no se pudo guardar (${esc(err.message||err)}). Probá de nuevo.</p>`);await sb.from('archivos').delete().eq('id',id);continue}
+    store.plays.push(...plays);store.files.push({id,name:f.name,n:plays.length,ok,at:Date.now()});index();
+    out.push(`<p><b>${esc(f.name)}</b>: ${plays.length} temas, ${ok} reconocidos del catálogo.${miss.length?` No reconocí ${miss.length}:</p><ul>${miss.slice(0,40).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'</p>'}`)}
+  upMsg.innerHTML=out.join('');e.target.value='';files();stat();render()});
+function files(){document.getElementById('files').innerHTML=store.files.length?store.files.slice().reverse().map(f=>`<div><span>${esc(f.name)} · ${f.n} temas (${f.ok} reconocidos)</span><button type="button" data-f="${esc(f.id)}">Quitar</button></div>`).join(''):''}
+document.getElementById('files').addEventListener('click',async e=>{const b=e.target.closest('button[data-f]');if(!b)return;const id=b.dataset.f;
+  const f=store.files.find(x=>x.id===id);if(!confirm(`¿Quitar "${f?f.name:id}" y sus emisiones?`))return;
+  const r=await sb.from('archivos').delete().eq('id',id);if(r.error){upMsg.textContent='No se pudo quitar: '+r.error.message;return}
+  store.files=store.files.filter(f=>f.id!==id);store.plays=store.plays.filter(p=>p.f!==id);index();files();stat();render()});
+function stat(){const n=store.plays.length;const last=n?Math.max(...store.plays.map(p=>p.ts)):0;
+  document.getElementById('stat').textContent=n?`${n} emisiones cargadas · última ${fmtPlay(store.plays.find(p=>p.ts===last))}`:'Sin programaciones cargadas'}
+document.getElementById('foot').textContent=`Catálogo: ${T.length} temas de "Clasificación catálogo" (${T.filter(t=>t.co.length).length} con datos de Tidal). Sugerencias calculadas con las radios de Tidal el ${D.generado.split('-').reverse().join('/')}. Las programaciones se guardan en la base y se ven desde cualquier dispositivo.`;
+stat();render();q.focus();
+}
+const show=id=>{for(const x of ['login','loading','app'])document.getElementById(x).hidden=x!==id};
+let started=false;
+async function start(){if(started)return;started=true;show('loading');
+  try{const r=await sb.storage.from('datos').download('data.json');if(r.error)throw r.error;const D=JSON.parse(await r.data.text());
+    show('app');await init(D)}
+  catch(err){started=false;document.getElementById('loading').textContent='No se pudo cargar: '+(err.message||err)}}
+document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('lmail').value.trim(),msg=document.getElementById('lmsg');
+  msg.textContent='Enviando…';const r=await sb.auth.signInWithOtp({email:m,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
+  msg.textContent=r.error?(/not allowed|signups/i.test(r.error.message)?'Ese mail no está habilitado.':'Error: '+r.error.message):'Listo: revisá tu mail y tocá el link (puede tardar un minuto).'});
+document.getElementById('logout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
+sb.auth.onAuthStateChange((ev,session)=>{if(session)start()});
+sb.auth.getSession().then(({data})=>{if(data.session)start();else if(!/access_token|code=/.test(location.href))show('login')});
+}
+</script>
+</body>
+</html>
