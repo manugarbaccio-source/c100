@@ -134,6 +134,7 @@ const key=x=>String(x||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase(
 const normA=s=>norm(String(s||'').split(/,|&| x | y | and /i)[0]);
 for(const t of T){t.nt=norm(t.t);t.na=normA(t.a);t.s=key(t.a+' '+t.t)}
 const byTitle=new Map();for(const t of T){const k=t.nt.replace(/ /g,'');(byTitle.get(k)||byTitle.set(k,[]).get(k)).push(t)}
+const akey=(a,t)=>normA(a).replace(/ /g,'')+'|'+norm(t).replace(/ /g,'');const alias=new Map();for(const t of T)for(const [a,n] of (t.al||[]))alias.set(akey(a,n),t);
 /*M-END*/const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
 /* ---------- emisiones (en la base) ---------- */
@@ -244,7 +245,7 @@ function parseTime(s){const m=String(s||'').match(/(\d{1,2}):(\d{2})/);return m?
 const parts=a=>String(a||'').split(/,|&|\/| x | y | and | feat\.? | ft\.? | vs\.? /i).map(x=>sq(norm(x))).filter(Boolean);
 function artOk(x,a){const b=parts(a),c=x.pa||(x.pa=parts(x.a));
   return b.some(u=>c.some(v=>u===v||(Math.min(u.length,v.length)>=3&&(u.includes(v)||v.includes(u)))||(u.length>=5&&v.length>=5&&u.slice(0,5)===v.slice(0,5))))}
-function match(a,t){const nt=norm(t);if(!nt)return null;const c=byTitle.get(sq(nt))||[];
+function match(a,t){const nt=norm(t);if(!nt)return null;const al=alias.get(akey(a,t));if(al)return al;const c=byTitle.get(sq(nt))||[];
   let r=c.find(x=>artOk(x,a));if(r)return r;
   if(c.length===1&&!norm(a))return c[0];
   return nt.length>3?T.find(x=>artOk(x,a)&&(x.nt.startsWith(nt)||nt.startsWith(x.nt)))||null:null}
