@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C100 · Qué va después</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0c0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="C100">
 <meta name="claude:search" content="Herramienta para musicalizar una radio: escribís un tema del catálogo y muestra qué temas pueden ir después según cómo los relaciona Tidal, con BPM y cuándo salió cada uno al aire. Permite subir la programación emitida en CSV para marcar lo que ya sonó. Parecido a un buscador de transiciones para DJ.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -120,8 +128,9 @@ body.playing .toast{bottom:130px}
 <body>
 <section id="login" class="login" hidden>
   <h1>C100 <span>·</span> Qué va después</h1>
-  <p>Ingresá tu mail y te mandamos un link para entrar. Solo pueden entrar los mails habilitados.</p>
-  <form id="lf"><input id="lmail" type="email" required autocomplete="email" placeholder="tu@mail.com" aria-label="Mail"><button class="btn pri" type="submit">Mandarme el link</button></form>
+  <p>Solo pueden entrar los mails habilitados.</p>
+  <form id="lf"><input id="lmail" type="email" required autocomplete="username" placeholder="tu@mail.com" aria-label="Mail"><input id="lpass" type="password" autocomplete="current-password" placeholder="Contraseña (si ya la creaste)" aria-label="Contraseña"><button class="btn pri" type="submit" id="lbtn">Entrar</button></form>
+  <p class="hint">¿Todavía no tenés contraseña? Dejala vacía y tocá Entrar: te mandamos un link al mail. Ya adentro, tocá <b>Contraseña</b> arriba para crearla (hace falta para usar la app instalada en el celular).</p>
   <p id="lmsg" class="lmsg" aria-live="polite"></p>
 </section>
 <div id="loading" class="loading">Cargando…</div>
@@ -129,7 +138,7 @@ body.playing .toast{bottom:130px}
 <header class="top">
   <h1>C100 <span>·</span> Qué va después</h1>
   <span class="stat" id="stat"></span>
-  <span><button class="btn" id="refresh" type="button">Actualizar</button> <button class="btn pri" id="upBtn" type="button">Subir programación</button> <button class="out" id="logout" type="button">Salir</button></span>
+  <span><button class="btn" id="refresh" type="button">Actualizar</button> <button class="btn pri" id="upBtn" type="button">Subir programación</button> <button class="out" id="pwBtn" type="button">Contraseña</button> <button class="out" id="logout" type="button">Salir</button></span>
 </header>
 <div class="banner" id="banner" hidden role="status"><span id="bannerTxt">Hay cambios nuevos.</span><button type="button" id="bannerBtn">Actualizar</button></div>
 <main>
@@ -150,6 +159,13 @@ body.playing .toast{bottom:130px}
 <div class="toast" id="toast" hidden aria-live="polite"></div>
 <div class="player" id="player" hidden><iframe id="pframe" title="Reproductor de Tidal" allow="encrypted-media; autoplay" src="about:blank"></iframe><button type="button" id="pclose" aria-label="Cerrar reproductor">✕</button></div>
 
+<dialog id="pwDlg"><form class="dlg" id="pwForm">
+  <h3>Crear o cambiar tu contraseña</h3>
+  <p>Con la contraseña entrás desde la app instalada en el celular sin pedir links. Mínimo 8 caracteres.</p>
+  <input id="pw1" type="password" autocomplete="new-password" minlength="8" required placeholder="Contraseña nueva" aria-label="Contraseña nueva" style="width:100%;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:44px">
+  <p id="pwMsg" class="msg" aria-live="polite"></p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" type="button" id="pwClose">Cerrar</button><button class="btn pri" type="submit">Guardar</button></div>
+</form></dialog>
 <dialog id="dlg"><div class="dlg">
   <h3>Subir programación</h3>
   <p><b>Excel</b>: una hoja por día con la fecha en el nombre (por ejemplo "Viernes 18-12"), las horas en una fila (13:00, 14:00…) y debajo tema y artista. Si subís de nuevo una hoja de un día que ya estaba, la reemplaza. Las hojas vacías se saltean.<br><b>CSV</b>: columnas de fecha, hora, artista y tema. Lo de 00:00 a 05:59 cuenta para el programa del día anterior.</p>
@@ -163,7 +179,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='20261208152116';
+const APP_V='20261208153551';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -466,9 +482,19 @@ async function start(){if(started)return;started=true;show('loading');
   try{const r=await sb.storage.from('datos').download('data.json');if(r.error)throw r.error;const D=JSON.parse(await r.data.text());
     show('app');await init(D)}
   catch(err){started=false;document.getElementById('loading').textContent='No se pudo cargar: '+(err.message||err)}}
-document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('lmail').value.trim(),msg=document.getElementById('lmsg');
+document.getElementById('lpass').addEventListener('input',e=>{document.getElementById('lbtn').textContent=e.target.value?'Entrar':'Mandarme el link'});
+document.getElementById('lbtn').textContent='Mandarme el link';
+document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('lmail').value.trim(),pw=document.getElementById('lpass').value,msg=document.getElementById('lmsg');
+  if(pw){msg.textContent='Entrando…';const r=await sb.auth.signInWithPassword({email:m,password:pw});
+    if(r.error)msg.textContent=/invalid/i.test(r.error.message)?'Mail o contraseña incorrectos. Si todavía no creaste la contraseña, dejala vacía y pedí el link.':'Error: '+r.error.message;return}
   msg.textContent='Enviando…';const r=await sb.auth.signInWithOtp({email:m,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
-  msg.textContent=r.error?(/not allowed|signups/i.test(r.error.message)?'Ese mail no está habilitado.':'Error: '+r.error.message):'Listo: revisá tu mail y tocá el link (puede tardar un minuto).'});
+  msg.textContent=r.error?(/not allowed|signups/i.test(r.error.message)?'Ese mail no está habilitado.':/rate|seconds/i.test(r.error.message)?'Esperá un minuto antes de pedir otro link.':'Error: '+r.error.message):'Listo: revisá tu mail y tocá el link una sola vez (puede tardar un minuto; revisá spam).'});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.getElementById('pwBtn').addEventListener('click',()=>{document.getElementById('pwMsg').textContent='';document.getElementById('pw1').value='';document.getElementById('pwDlg').showModal()});
+document.getElementById('pwClose').addEventListener('click',()=>document.getElementById('pwDlg').close());
+document.getElementById('pwForm').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('pwMsg');m.textContent='Guardando…';
+  const r=await sb.auth.updateUser({password:document.getElementById('pw1').value});
+  m.textContent=r.error?'No se pudo: '+r.error.message:'Listo ✓ Ya podés entrar con tu mail y esta contraseña desde la app instalada.'});
 document.getElementById('logout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
 sb.auth.onAuthStateChange((ev,session)=>{if(session)start()});
 const linkErr=/[#&?]error_code=([^&]+)/.exec(location.href);
