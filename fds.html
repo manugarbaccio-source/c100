@@ -294,12 +294,13 @@ function render(){
   if(t.fu&&t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo DR)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><span><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></span></div>`).join('')}</div>`;
   view.innerHTML=h}
 const player=document.getElementById('player'),pframe=document.getElementById('pframe');
-let wantPlay=false;const sendPlay=()=>{if(wantPlay&&pframe.contentWindow)pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*')};
+let wantPlay=false,curTid=null,tries=0,tmr=null;const sendPlay=()=>{if(!wantPlay||!pframe.contentWindow||tries>=3)return;tries++;pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*');clearTimeout(tmr);tmr=setTimeout(sendPlay,1500)};
 window.addEventListener('message',e=>{if(e.source!==pframe.contentWindow)return;let d=e.data;if(typeof d==='string')try{d=JSON.parse(d)}catch(err){return}
-  if(d&&(d.paused===false||'activatePlayerId' in d)){wantPlay=false;return}if(wantPlay)sendPlay()});
-pframe.addEventListener('load',()=>{if(wantPlay)[300,900,1800,3500].forEach(ms=>setTimeout(sendPlay,ms))});
-function play(tid){wantPlay=true;pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid);player.hidden=false;document.body.classList.add('playing')}
-document.getElementById('pclose').addEventListener('click',()=>{wantPlay=false;pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
+  if(d&&(d.paused===false||'activatePlayerId' in d)){wantPlay=false;clearTimeout(tmr);return}if(wantPlay&&tries===0)setTimeout(sendPlay,250)});
+pframe.addEventListener('load',()=>{if(wantPlay&&tries===0){clearTimeout(tmr);tmr=setTimeout(sendPlay,1200)}});
+function play(tid){wantPlay=true;tries=0;clearTimeout(tmr);player.hidden=false;document.body.classList.add('playing');
+  if(String(tid)===String(curTid)){sendPlay();return}curTid=tid;pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid)}
+document.getElementById('pclose').addEventListener('click',()=>{wantPlay=false;curTid=null;clearTimeout(tmr);pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
 view.addEventListener('click',e=>{const ab=e.target.closest('[data-add]');if(ab){addItem(+ab.dataset.add);if(ab.dataset.go)pick(+ab.dataset.add,false);return}
   const pb=e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
 view.addEventListener('keydown',e=>{if(e.target.closest('[data-play],[data-add]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
