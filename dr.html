@@ -95,6 +95,7 @@ dialog::backdrop{background:#000a}
 .login{max-width:460px;margin:12vh auto;padding:0 18px}.login h1{font-size:30px;font-weight:800}.login h1 span{color:var(--acc)}
 .login p{color:var(--mute)}.login form{display:flex;gap:8px;flex-wrap:wrap}.login input{flex:1 1 220px;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);min-height:44px}
 .lmsg{min-height:1.5em}.loading{color:var(--mute);text-align:center;margin-top:30vh}
+.btn[hidden]{display:none}a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .out{background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline;min-height:44px}
 .play{background:var(--acc);color:#1a0d0a;border:0;border-radius:50%;width:34px;height:34px;min-width:34px;cursor:pointer;font-size:13px;line-height:34px;text-align:center;padding:0;margin-right:10px;vertical-align:middle}
 .play:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -146,24 +147,26 @@ body.playing .toast{bottom:130px}
 .row.blk2{opacity:.5}
 .junt{color:var(--ok);font-size:12px;display:block}
 .top h1{font-size:24px;line-height:1.1}.top h1 a{color:var(--mute);font-size:14px;font-family:Inter,sans-serif;font-weight:500;margin-left:10px}
+.lvl.la{background:#5fd48c26;color:#a8ebc1}.tag.asp{border-color:var(--ok);color:var(--ok)}
+.row.exc{background:#ffcf5c14;box-shadow:inset 4px 0 0 var(--warn)}.exrule{font-size:12px;color:var(--warn);display:block}
 .warnbox{background:#ff6b5722;border:1px solid #ff6b5766;border-radius:10px;padding:8px 12px;margin-top:12px;font-size:15px}
 </style>
 <div id="loading" class="loading">Cargando…</div>
 <div id="app" hidden>
 <header class="top">
-  <h1 class="brand">Disco Retro<a href="./">← Club 100</a></h1>
+  <h1 class="brand" id="ttl">Disco Retro<a href="./">← Club 100</a><a id="swap" href="fds.html">Fin de Semana →</a></h1>
   <span class="stat" id="stat"></span>
   <span><button class="btn" id="refresh" type="button">Actualizar</button></span>
 </header>
 <main>
   <div class="search">
-    <input id="q" type="search" autocomplete="off" placeholder="Escribí un tema o artista de Disco Retro y apretá Enter" aria-label="Buscar tema o artista">
+    <input id="q" type="search" autocomplete="off" placeholder="Escribí un tema o artista y apretá Enter" aria-label="Buscar tema o artista">
     <div class="drop" id="drop" hidden role="listbox"></div>
   </div>
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
   <div class="tabs" role="tablist"><button class="tab" role="tab" id="tabS" aria-selected="true" type="button">Sugerencias</button><button class="tab" role="tab" id="tabP" aria-selected="false" type="button">Programación<small id="progSum"></small></button><span class="save" id="saveMsg" aria-live="polite"></span></div>
   <div id="sugPane">
-  <p class="hint">Reglas del finde: no puede ir si ya salió <b>ese mismo finde de 9 a 18</b> (antes del programa) ni si salió en <b>Disco Retro el finde anterior</b>. Los que no cumplen quedan al final, marcados. "Salieron juntos" = ya sonaron uno pegado al otro en La 100.</p>
+  <p class="hint" id="rulesHint">Reglas del finde: no puede ir si ya salió <b>ese mismo finde en Fin de Semana</b> (sáb 9 a 18, dom 10 a 18) (antes del programa) ni si salió en <b>Disco Retro el finde anterior</b>. Los que no cumplen quedan al final, marcados. "Salieron juntos" = ya sonaron uno pegado al otro en La 100.</p>
   <div class="trail" id="trail"></div>
   <div id="view"></div>
   </div>
@@ -185,7 +188,9 @@ const noon=d=>{const x=new Date(d);x.setHours(12,0,0,0);return +x};
 const dm=d=>`${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(2)}`;
 const hm=sec=>String(Math.floor(sec/3600)%24).padStart(2,'0')+':'+String(Math.floor(sec%3600/60)).padStart(2,'0');
 const fdur=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return h?`${h} h ${String(m).padStart(2,'0')} min`:`${m}:${String(x).padStart(2,'0')}`};
-const START=18*3600,DEFDUR=210;
+const MODE=window.MODE||'dr',FDS=MODE==='fds',DEFDUR=210;
+const CFG=FDS?{file:'data_fds.json.gz',table:'fds_armado',rpc:'guardar_fds',other:'dr_armado',name:'Fin de Semana'}:{file:'data_dr.json.gz',table:'dr_armado',rpc:'guardar_dr',other:'fds_armado',name:'Disco Retro'};
+const startOf=day=>FDS?(new Date(day).getDay()===0?10:9)*3600:18*3600;
 async function init(D){
 const T=D.temas,byI=new Map(T.map(t=>[t.i,t]));
 const key=x=>String(x||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’`´.]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -198,46 +203,59 @@ const hist=new Map();
 for(const t of T){const l=[];for(const [f,h,dr] of (t.em||[])){const ts=+new Date(2000+ +f.slice(0,2),+f.slice(2,4)-1,+f.slice(4,6),+h.slice(0,2),+h.slice(2,4));
   l.push({ts,dr:!!dr,sab:satOf(ts),prog:progOf(ts),src:'aire'})}hist.set(t.i,l)}
 let arm=new Map();
-async function loadArm(){const m=new Map();for(let from=0;;from+=1000){const r=await sb.from('dr_armado').select('programa,pos,tema_i,artista,tema,dur').order('programa').order('pos').range(from,from+999);
-  if(r.error)throw r.error;for(const x of r.data)(m.get(x.programa)||m.set(x.programa,[]).get(x.programa)).push({i:x.tema_i,a:x.artista,t:x.tema,d:x.dur});if(r.data.length<1000)break}arm=m}
+async function loadTab(tb){const m=new Map();for(let from=0;;from+=1000){const r=await sb.from(tb).select('programa,pos,tema_i,artista,tema,dur').order('programa').order('pos').range(from,from+999);
+  if(r.error)throw r.error;for(const x of r.data)(m.get(x.programa)||m.set(x.programa,[]).get(x.programa)).push({i:x.tema_i,a:x.artista,t:x.tema,d:x.dur});if(r.data.length<1000)break}return m}
+async function loadArm(){arm=await loadTab(CFG.table);try{otherArm=await loadTab(CFG.other)}catch(e){otherArm=new Map()}}
+let otherArm=new Map();
 await loadArm();
-const endOf=day=>new Date(day).getDay()===6?25*3600:24*3600;
-function sched(items){let s=START;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);return r})}
+const endOf=day=>FDS?18*3600:new Date(day).getDay()===6?25*3600:24*3600;
+function sched(items,day=target){let s=startOf(day);return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);return r})}
 let playsBy=new Map();
 function index(){playsBy=new Map();for(const [i,l] of hist)playsBy.set(i,l.slice());
-  for(const [day,items] of arm){const d0=+new Date(day+'T00:00:00'),prog=+new Date(day+'T12:00:00');
-    for(const x of sched(items)){if(x.i==null)continue;const ts=d0+x.start*1000;(playsBy.get(x.i)||playsBy.set(x.i,[]).get(x.i)).push({ts,dr:true,sab:satOf(prog),prog,src:'armado'})}}
+  for(const [mp,isDR] of [[arm,!FDS],[otherArm,FDS]])for(const [day,items] of mp){const d0=+new Date(day+'T00:00:00'),prog=+new Date(day+'T12:00:00');
+    let st=isDR?18*3600:(new Date(prog).getDay()===0?10:9)*3600;const sc=items.map(x=>{const r={...x,start:st};st+=(x.d||DEFDUR);return r});
+    for(const x of sc){if(x.i==null)continue;const ts=d0+x.start*1000;(playsBy.get(x.i)||playsBy.set(x.i,[]).get(x.i)).push({ts,dr:isDR,sab:satOf(prog),prog,src:mp===arm?'armado':'armado '+(isDR?'DR':'FdS')})}}
   for(const l of playsBy.values())l.sort((a,b)=>b.ts-a.ts)}
 index();
+if(FDS){document.getElementById('ttl').firstChild.textContent='Fin de Semana';const sw=document.getElementById('swap');sw.href='dr.html';sw.textContent='Disco Retro →';document.title='Fin de Semana · C100';
+  document.getElementById('rulesHint').innerHTML='Reglas: las <b>retro</b> no se repiten ese finde ni el siguiente; si salieron <b>hace 2 findes</b> aparecen en amarillo (excepción, la elegís vos). Las <b>nuevas</b> (últimos 4 años) pueden salir de un día al otro. Lo que salió en Disco Retro no cuenta. "Salieron juntos" = ya sonaron pegados en Fin de Semana.'}
 /* ---------- fecha ---------- */
 const fechaEl=document.getElementById('fecha'),fechaTxt=document.getElementById('fechaTxt');
 function defTarget(){const d=new Date();d.setHours(12,0,0,0);while(d.getDay()!==6&&d.getDay()!==0)d.setDate(d.getDate()+1);return +d}
 let target=+localStorage.getItem('dr_fecha')||0;if(!target||target<noon(new Date())-2*DAY)target=defTarget();
 function setTarget(v){const d=new Date(v);if(d.getDay()!==6&&d.getDay()!==0){while(d.getDay()!==6)d.setDate(d.getDate()+1)}target=noon(d);localStorage.setItem('dr_fecha',target);fechaEl.value=ymd(new Date(target));
-  fechaTxt.textContent=dm(new Date(target))+(new Date(target).getDay()===6?' · 18 a 01 hs':' · 18 a 24 hs')}
+  fechaTxt.textContent=dm(new Date(target))+(FDS?(new Date(target).getDay()===6?' · 9 a 18 hs':' · 10 a 18 hs'):(new Date(target).getDay()===6?' · 18 a 01 hs':' · 18 a 24 hs'))}
 setTarget(target);
-fechaEl.addEventListener('change',()=>{if(fechaEl.value){const was=fechaEl.value;setTarget(noon(new Date(was+'T12:00:00')));if(fechaEl.value!==was)toast('Disco Retro es sábado y domingo: pasé al sábado.');render();renderProg()}});
+fechaEl.addEventListener('change',()=>{if(fechaEl.value){const was=fechaEl.value;setTarget(noon(new Date(was+'T12:00:00')));if(fechaEl.value!==was)toast(CFG.name+' es sábado y domingo: pasé al sábado.');render();renderProg()}});
 const wk=()=>satOf(target);
-const slotStartTs=()=>+new Date(new Date(target).setHours(18,0,0,0));
+const slotStartTs=()=>+new Date(target)-12*3600e3+startOf(target)*1000;
 const weeks=p=>Math.round((wk()-p.sab)/(7*DAY));
 // reglas del finde para el tema i en el programa que se arma
-function rules(i){const l=playsBy.get(i)||[],w=wk(),out=[];
+function rules(i){return FDS?rulesFDS(i):rulesDR(i)}
+function rulesDR(i){const l=playsBy.get(i)||[],w=wk(),out=[];
   const f=l.find(p=>!p.dr&&p.sab===w&&p.ts<slotStartTs());if(f)out.push(`salió este finde ${fmt(f)}`);
   const same=l.find(p=>p.dr&&p.prog===target);if(same)out.push('ya está en este programa');
   else{const o=l.find(p=>p.dr&&p.sab===w&&p.prog!==target);if(o)out.push(`ya está en DR el ${DIAS[new Date(o.prog).getDay()]==='Sáb'?'sábado':'domingo'}`)}
   const pv=l.find(p=>p.dr&&Math.round((w-p.sab)/(7*DAY))===1);if(pv)out.push(`salió en DR el finde anterior (${fmt(pv)})`);
   return out}
+// Fin de Semana: retro no repite el mismo finde ni los 2 findes siguientes (el 2º es excepción posible); nuevas sin regla
+function rulesFDS(i){const t=byI.get(i);if(!t||t.tipo==='Nueva')return[];const l=(playsBy.get(i)||[]).filter(p=>!p.dr),w=wk(),out=[];
+  const same=l.find(p=>p.prog===target);if(same)out.push('ya está en este programa');
+  else{const o=l.find(p=>p.sab===w);if(o)out.push(`ya salió este finde (${fmt(o)})`)}
+  const p1=l.find(p=>Math.round((w-p.sab)/(7*DAY))===1);if(p1)out.push(`salió el finde anterior (${fmt(p1)})`);
+  return out}
+function excep(i){if(!FDS)return null;const t=byI.get(i);if(!t||t.tipo==='Nueva')return null;const w=wk();return (playsBy.get(i)||[]).find(p=>!p.dr&&Math.round((w-p.sab)/(7*DAY))===2)||null}
 function fmt(p){const d=new Date(p.ts);return `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
-const slotSec=()=>{const it=sched(arm.get(ymd(new Date(target)))||[]);return it.length?Math.min(it[it.length-1].start+(it[it.length-1].d||DEFDUR),endOf(target)-60):START};
+const slotSec=()=>{const it=sched(arm.get(ymd(new Date(target)))||[]);return it.length?Math.min(it[it.length-1].start+(it[it.length-1].d||DEFDUR),endOf(target)-60):startOf(target)};
 function hd(p){const d=new Date(p.ts);let sec=d.getHours()*3600+d.getMinutes()*60;if(d.getHours()<6)sec+=86400;const h=Math.round((sec-slotSec())/3600);return h===0?'misma hora':(h>0?'+':'−')+Math.abs(h)+' hs'}
 const relW=n=>n===0?'este finde':n===1?'el finde anterior':n>0?`hace ${n} findes`:n===-1?'el finde siguiente':`${-n} findes después`;
-function lastDR(i){const l=(playsBy.get(i)||[]).filter(p=>p.dr);if(!l.length)return null;const w=wk();return l.slice().sort((a,b)=>Math.abs(a.sab-w)-Math.abs(b.sab-w)||b.ts-a.ts)[0]}
+function lastDR(i){const l=(playsBy.get(i)||[]).filter(p=>FDS?!p.dr:p.dr);if(!l.length)return null;const w=wk();return l.slice().sort((a,b)=>Math.abs(a.sab-w)-Math.abs(b.sab-w)||b.ts-a.ts)[0]}
 /* ---------- buscador ---------- */
 const q=document.getElementById('q'),drop=document.getElementById('drop');let hits=[],hi=0;
 function find(s){s=key(s);if(!s)return[];const w=s.split(/\s+/);const r=T.filter(t=>w.every(x=>t.s.includes(x)));
-  r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||(b.n-a.n)||a.s.localeCompare(b.s));return r.slice(0,8)}
+  r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||((a.asp||0)-(b.asp||0))||(b.n-a.n)||a.s.localeCompare(b.s));return r.slice(0,8)}
 function showDrop(){if(!hits.length){drop.hidden=true;return}
-  drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${esc(t.c)} · ${esc(t.e)}</small></button>`).join('');drop.hidden=false}
+  drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${t.asp?'Aspen · ':''}${esc(t.c)} · ${esc(t.e)}</small></button>`).join('');drop.hidden=false}
 q.addEventListener('input',()=>{hits=find(q.value);hi=0;showDrop()});
 q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showDrop();e.preventDefault()}
   else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showDrop();e.preventDefault()}
@@ -248,27 +266,30 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))drop.hidde
 /* ---------- ficha ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=false;
 function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
-function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca en DR</span>`;const n=weeks(p);
+function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
   return `<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
-function rowHtml(m,t,lv,co){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i);
-  const j=co?[co[3]?`Salieron juntos ${co[3]} ${co[3]>1?'veces':'vez'}`:'',co[2]?`en tus DR ${co[2]}`:''].filter(Boolean).join(' · '):'';
-  return `<div class="row ${r.length?'blk2':''}" tabindex="0" role="button" data-i="${m.i}"><span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>
-    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}</span></span>
+function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i);
+  const j=co?[co[3]?`Salieron juntos ${co[3]} ${co[3]>1?'veces':'vez'}`:'',co[2]?`en tus DR ${co[2]}`:'',co[4]?`en Aspen ${co[4]}`:''].filter(Boolean).join(' · '):'';
+  const ex=r.length?null:excep(m.i);
+  return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`}
+    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span><span class="when">${whenHtml(m.i)}</span></div>`}
 function render(){
   trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join(''):'';
   if(cur==null){view.innerHTML=`<p class="empty">Buscá un tema para ver qué puede ir después.</p>`;return}
   const t=byI.get(cur),l=(playsBy.get(cur)||[]).filter(p=>p.dr),r=rules(cur);
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
-  <div class="tags"><span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.dec?`<span class="tag">${esc(t.dec)}</span>`:''}${t.voz?`<span class="tag">Voz ${esc(t.voz)}</span>`:''}${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${t.d?`<span class="tag">${fdur(t.d)}</span>`:''}</div>
-  ${r.length?`<div class="warnbox">Para el ${esc(dm(new Date(target)))} no va: ${esc(r.join(' · '))}.</div>`:''}
+  <div class="tags">${t.asp?`<span class="tag asp">Sugerencia Aspen · ${t.n} salidas de finde en Aspen</span>`:''}<span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.dec?`<span class="tag">${esc(t.dec)}</span>`:''}${t.voz?`<span class="tag">Voz ${esc(t.voz)}</span>`:''}${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${t.d?`<span class="tag">${fdur(t.d)}</span>`:''}</div>
+  ${r.length?`<div class="warnbox">Para el ${esc(dm(new Date(target)))} no va: ${esc(r.join(' · '))}.</div>`:excep(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Excepción: salió hace 2 findes (${esc(fmt(excep(t.i)))}). Va solo si vos lo elegís.</div>`:''}${t.tipo?`<span class="tag" style="display:inline-block;margin-top:10px">${t.tipo==='Nueva'?'Nueva (últimos 4 años): puede salir de un día al otro':'Retro: no repite por 2 findes'}</span>`:''}
   <div class="listen"><button type="button" class="btn pri" data-add="${t.i}">+ Agregar a la programación</button>${t.tid?`<button type="button" class="btn" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en Tidal</a>`:''}</div>
-  <div class="aired">${l.length?`En Disco Retro: <b>${t.n} veces</b> en las planillas. Últimas al aire: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en DR.</span>'}</div></section>`;
+  <div class="aired">${FDS?(()=>{const lf=(playsBy.get(t.i)||[]).filter(p=>!p.dr);return lf.length?`En Fin de Semana: <b>${t.n} veces</b>. Últimas: ${lf.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en Fin de Semana.</span>'})():t.asp?(l.length?`En DR de La 100 salió: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No está en el catálogo DR: salió en Aspen los findes.</span>'):l.length?`En Disco Retro: <b>${t.n} veces</b> en las planillas. Últimas al aire: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en DR.</span>'}</div></section>`;
   let rows=t.co.map((co,rank)=>{const m=byI.get(co[0]);return m&&{m,lv:co[1],co,rank,bad:rules(co[0]).length>0}}).filter(Boolean);
   if(hideBad)rows=rows.filter(x=>!x.bad);
   rows.sort((a,b)=>(a.bad-b.bad)||(b.lv-a.lv)||((b.co[3]>0)-(a.co[3]>0))||(a.rank-b.rank));
-  h+=`<div class="bar"><h3>Pueden ir después (${rows.length})</h3><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>
+  const asr=(t.as||[]).map(([j,c])=>({m:byI.get(j),c})).filter(x=>x.m);
+  h+=`<div class="bar"><h3>${t.asp?'Del catálogo DR, salieron pegados en Aspen':'Pueden ir después'} (${rows.length})</h3><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>
   <div class="list">${rows.map(x=>rowHtml(x.m,t,x.lv,x.co)).join('')||'<p class="empty" style="padding:16px">Ninguna sugerida cumple las reglas este finde.</p>'}</div>`;
+  if(asr.length){const ok=asr.filter(x=>!hideBad||!rules(x.m.i).length);h+=`<div class="bar"><h3>Sugerencias Aspen (${ok.length})</h3><span class="hint">No están en el catálogo DR; Aspen los pasó pegados a este tema un finde.</span></div><div class="list">${ok.map(x=>rowHtml(x.m,t,0,[0,0,0,0,x.c],'<span class="lvl la">Aspen</span>')).join('')}</div>`}
   if(t.fu&&t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo DR)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><span><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></span></div>`).join('')}</div>`;
   view.innerHTML=h}
 const player=document.getElementById('player'),pframe=document.getElementById('pframe');
@@ -290,15 +311,15 @@ const pend=new Set();let saveT=null;const saveEl=document.getElementById('saveMs
 function setSave(m,err){saveEl.textContent=m;saveEl.classList.toggle('err',!!err)}
 function changed(){pend.add(pday());index();render();renderProg();setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,700)}
 async function flush(){for(const p of [...pend]){const items=(arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d}));
-  const r=await sb.rpc('guardar_dr',{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message,true);return}pend.delete(p)}setSave('Guardado ✓')}
+  const r=await sb.rpc(CFG.rpc,{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message,true);return}pend.delete(p)}setSave('Guardado ✓')}
 function addItem(i){const m=byI.get(i);if(!m)return;const r=rules(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});arm.set(pday(),it);
   const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':''}`);changed()}
 function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
-  const total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
+  const START=startOf(target),total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
   document.getElementById('progSum').textContent=n?` · ${n} temas · ${falta>=0?'faltan '+fdur(falta):'sobran '+fdur(-falta)}`:'';
   if(progPane.hidden)return;
-  if(!n){progPane.innerHTML=`<p class="empty">Todavía no hay temas para el ${esc(dm(new Date(target)))}. Buscá el de apertura y tocá <b>+ Agregar a la programación</b>. Arranca a las 18:00.</p>`;return}
-  let h=`<div class="psum"><b>${esc(dm(new Date(target)))} · 18:00 a ${END===25*3600?'01:00':'24:00'}</b><span>${n} temas · ${fdur(total)} · termina ${hm(START+total)}</span><span class="${falta>=0?'ok':'over'}">${falta>=0?'faltan '+fdur(falta):'te pasaste '+fdur(-falta)}</span>
+  if(!n){progPane.innerHTML=`<p class="empty">Todavía no hay temas para el ${esc(dm(new Date(target)))}. Buscá el de apertura y tocá <b>+ Agregar a la programación</b>. Arranca a las ${hm(startOf(target))}.</p>`;return}
+  let h=`<div class="psum"><b>${esc(dm(new Date(target)))} · ${hm(startOf(target))} a ${END===25*3600?'01:00':hm(END).replace('00:00','24:00')}</b><span>${n} temas · ${fdur(total)} · termina ${hm(START+total)}</span><span class="${falta>=0?'ok':'over'}">${falta>=0?'faltan '+fdur(falta):'te pasaste '+fdur(-falta)}</span>
     <button type="button" class="btn" id="pcopy">Copiar programación</button></div>`;
   let blk=null;h+='<div class="plist">';
   it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
@@ -319,12 +340,12 @@ progPane.addEventListener('click',async e=>{const t=e.target;
   if(t.id==='pcopy'){const txt=sched(curItems()).map(x=>`${hm(x.start)}  ${x.a} - ${x.t}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Programación copiada ✓')}catch(err){toast('No se pudo copiar')}}});
 document.getElementById('refresh').addEventListener('click',async()=>{try{if(pend.size){clearTimeout(saveT);await flush()}await loadArm();index();render();renderProg();toast('Actualizado ✓')}catch(err){toast('No se pudo actualizar: '+(err.message||err))}});
 const lastAir=Math.max(...[...hist.values()].flat().map(p=>p.ts));
-document.getElementById('stat').textContent=`${T.length} temas · historial al aire hasta ${dm(new Date(lastAir))}`;
-document.getElementById('foot').textContent=`Catálogo DR: ${T.length} temas (${T.filter(t=>t.tid).length} encontrados en Tidal). Emisiones del historial de La 100 hasta ${dm(new Date(lastAir))}; lo que armes acá cuenta para las reglas. Datos generados el ${D.generado.split('-').reverse().join('/')}.`;
+const nA=T.filter(t=>t.asp).length;document.getElementById('stat').textContent=`${T.length-nA} temas${nA?` + ${nA} sugerencias Aspen`:''} · historial al aire hasta ${dm(new Date(lastAir))}`;
+document.getElementById('foot').textContent=`${FDS?'Catálogo Fin de Semana':'Catálogo DR'}: ${T.length} temas (${T.filter(t=>t.tid).length} encontrados en Tidal). Emisiones del historial de La 100 hasta ${dm(new Date(lastAir))}; lo que armes acá cuenta para las reglas. Datos generados el ${D.generado.split('-').reverse().join('/')}.`;
 render();renderProg();q.focus()}
 const show=id=>{for(const x of ['loading','app'])document.getElementById(x).hidden=x!==id};
 sb.auth.getSession().then(async({data})=>{if(!data.session){location.replace('./');return}
-  try{const r=await sb.storage.from('dr').download('data_dr.json.gz');if(r.error)throw r.error;const buf=new Uint8Array(await r.data.arrayBuffer());const txt=buf[0]===0x1f&&buf[1]===0x8b?await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(buf);const D=JSON.parse(txt);show('app');await init(D)}
+  try{const r=await sb.storage.from('dr').download(CFG.file);if(r.error)throw r.error;const buf=new Uint8Array(await r.data.arrayBuffer());const txt=buf[0]===0x1f&&buf[1]===0x8b?await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(buf);const D=JSON.parse(txt);show('app');await init(D)}
   catch(err){document.getElementById('loading').textContent='Esta parte es privada. ('+(err.message||err)+')'}});
 }
 </script>

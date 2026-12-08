@@ -152,7 +152,7 @@ body.playing .toast{bottom:130px}
 <header class="top">
   <h1 class="brand"><img src="club100.png" alt="Club 100" width="120" height="68"></h1>
   <span class="stat" id="stat"></span>
-  <span><button class="btn" id="refresh" type="button">Actualizar</button> <button class="btn pri" id="upBtn" type="button">Subir programación</button> <a class="btn" id="drLink" href="dr.html" hidden>Disco Retro</a> <button class="out" id="logout" type="button">Salir</button></span>
+  <span><button class="btn" id="refresh" type="button">Actualizar</button> <button class="btn pri" id="upBtn" type="button">Subir programación</button> <a class="btn" id="drLink" href="dr.html" hidden>Disco Retro</a> <a class="btn" id="fdsLink" href="fds.html" hidden>Fin de Semana</a> <button class="out" id="logout" type="button">Salir</button></span>
 </header>
 <div class="banner" id="banner" hidden role="status"><span id="bannerTxt">Hay cambios nuevos.</span><button type="button" id="bannerBtn">Actualizar</button></div>
 <main>
@@ -186,7 +186,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612081816';
+const APP_V='202612081902';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -482,7 +482,7 @@ function stat(){const n=store.plays.length;const last=n?Math.max(...store.plays.
   document.getElementById('stat').textContent=n?`${n} temas cargados · hasta ${dm(new Date(last))}`:'Sin programaciones cargadas'}
 document.getElementById('foot').textContent=`Catálogo: ${T.length} temas de "Clasificación catálogo" (${T.filter(t=>t.co.length).length} con datos de Tidal). Sugerencias calculadas con las radios de Tidal el ${D.generado.split('-').reverse().join('/')}. Las programaciones se guardan en la base y se ven desde cualquier dispositivo.`;
 stat();render();renderProg();q.focus();
-sb.rpc('es_dr').then(r=>{if(r.data===true)document.getElementById('drLink').hidden=false}).catch(()=>{});
+sb.rpc('es_dr').then(r=>{if(r.data===true){document.getElementById('drLink').hidden=false;document.getElementById('fdsLink').hidden=false}}).catch(()=>{});
 }
 const show=id=>{for(const x of ['login','loading','app'])document.getElementById(x).hidden=x!==id};
 let started=false;
