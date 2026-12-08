@@ -91,6 +91,28 @@ dialog::backdrop{background:#000a}
 .player iframe{flex:1;height:96px;border:0;border-radius:10px;background:var(--bg2)}
 .player button{background:none;border:1px solid var(--line);border-radius:10px;color:var(--ink);min-width:44px;min-height:44px;cursor:pointer}
 body.playing main{padding-bottom:140px}
+.banner{background:var(--warn);color:#1a1300;padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
+.banner button{background:#1a1300;color:var(--warn);border:0;border-radius:10px;padding:8px 14px;min-height:40px;font-weight:700;cursor:pointer}
+.tabs{display:flex;gap:6px;margin-top:18px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;color:var(--mute)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tab small{color:var(--mute);font-weight:500;margin-left:6px}
+.add{background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:50%;width:34px;height:34px;min-width:34px;cursor:pointer;font-size:18px;line-height:30px;padding:0;margin-right:8px}
+.add:hover{border-color:var(--acc)}
+.psum{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin:16px 0 10px;font-size:15px}
+.psum b{font-size:18px}.psum .ok{color:var(--ok)}.psum .over{color:var(--acc)}
+.blk{margin-top:14px;color:var(--warn);font-family:Archivo,Inter,sans-serif;font-size:18px;display:flex;justify-content:space-between;align-items:baseline}
+.blk small{color:var(--mute);font-family:Inter,sans-serif;font-size:13px}
+.prow{display:grid;grid-template-columns:56px minmax(0,1fr) 56px 54px 118px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.prow.over{opacity:.6}.prow .ph{font-variant-numeric:tabular-nums;font-weight:600}
+.prow .tx{cursor:pointer}.prow .tx small{display:block;color:var(--mute);font-size:13px}
+.prow .pd,.prow .bpm{font-variant-numeric:tabular-nums;text-align:right;color:var(--mute);font-size:14px}
+.pact{display:flex;gap:4px;justify-content:flex-end}.pact button{background:var(--bg2);border:1px solid var(--line);border-radius:8px;min-width:36px;min-height:36px;cursor:pointer;color:var(--ink)}
+.plist{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:30;max-width:90vw}
+body.playing .toast{bottom:130px}
+.save{font-size:13px;color:var(--mute);margin-left:auto;align-self:center}.save.err{color:var(--acc)}
+@media(max-width:700px){.prow{grid-template-columns:48px minmax(0,1fr) 48px;}.prow .bpm{display:none}.prow .pact{grid-column:1/4;justify-content:flex-start}}
 @media(max-width:700px){.row{grid-template-columns:78px minmax(0,1fr) 64px;}.row .when{grid-column:2/4;text-align:left}.top h1{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -107,19 +129,25 @@ body.playing main{padding-bottom:140px}
 <header class="top">
   <h1>C100 <span>·</span> Qué va después</h1>
   <span class="stat" id="stat"></span>
-  <span><button class="btn pri" id="upBtn" type="button">Subir programación</button> <button class="out" id="logout" type="button">Salir</button></span>
+  <span><button class="btn" id="refresh" type="button">Actualizar</button> <button class="btn pri" id="upBtn" type="button">Subir programación</button> <button class="out" id="logout" type="button">Salir</button></span>
 </header>
+<div class="banner" id="banner" hidden role="status"><span id="bannerTxt">Hay cambios nuevos.</span><button type="button" id="bannerBtn">Actualizar</button></div>
 <main>
   <div class="search">
     <input id="q" type="search" autocomplete="off" placeholder="Escribí un tema o artista y apretá Enter" aria-label="Buscar tema o artista">
     <div class="drop" id="drop" hidden role="listbox"></div>
   </div>
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
-  <p class="hint">Los "días antes / después" se cuentan desde esa fecha. Tocá cualquier sugerencia para seguir desde ella: arriba se va armando el bloque.</p>
+  <div class="tabs" role="tablist"><button class="tab" role="tab" id="tabS" aria-selected="true" type="button">Sugerencias</button><button class="tab" role="tab" id="tabP" aria-selected="false" type="button">Programación<small id="progSum"></small></button><span class="save" id="saveMsg" aria-live="polite"></span></div>
+  <div id="sugPane">
+  <p class="hint">"Hace N programas" se cuenta desde esa fecha (viernes y sábados). Las horas (+/−) comparan con la hora en la que entraría el tema ahora en tu programación. Con <b>+</b> sumás un tema a la programación del día y seguís desde él.</p>
   <div class="trail" id="trail"></div>
   <div id="view"></div>
+  </div>
+  <div id="progPane" hidden></div>
   <p class="note" id="foot"></p>
 </main>
+<div class="toast" id="toast" hidden aria-live="polite"></div>
 <div class="player" id="player" hidden><iframe id="pframe" title="Reproductor de Tidal" allow="encrypted-media; autoplay" src="about:blank"></iframe><button type="button" id="pclose" aria-label="Cerrar reproductor">✕</button></div>
 
 <dialog id="dlg"><div class="dlg">
@@ -135,6 +163,7 @@ body.playing main{padding-bottom:140px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
+const APP_V='20261208151659';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -149,7 +178,11 @@ const akey=(a,t)=>normA(a).replace(/ /g,'')+'|'+norm(t).replace(/ /g,'');const a
 /*M-END*/const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
 /* ---------- emisiones (en la base) ---------- */
-let store={files:[],plays:[]};
+let store={files:[],plays:[],arm:new Map()};
+const START=13*3600,END=25*3600,DEFDUR=210;
+function sched(items){let s=START;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);return r})}
+const hm=sec=>String(Math.floor(sec/3600)%24).padStart(2,'0')+':'+String(Math.floor(sec%3600/60)).padStart(2,'0');
+const fdur=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return h?`${h} h ${String(m).padStart(2,'0')} min`:`${m}:${String(x).padStart(2,'0')}`};
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 async function loadAll(){
   const fa=await sb.from('archivos').select('id,nombre,filas,reconocidos,created_at').order('created_at');
@@ -159,9 +192,16 @@ async function loadAll(){
   for(let from=0;;from+=1000){const r=await sb.from('emisiones').select('archivo_id,tema_i,artista,tema,sale_at,programa').order('id').range(from,from+999);
     if(r.error)throw r.error;for(const p of r.data)plays.push({i:p.tema_i,a:p.artista,t:p.tema,ts:Date.parse(p.sale_at),prog:+new Date(p.programa+'T12:00:00'),f:p.archivo_id});
     if(r.data.length<1000)break}
-  store.plays=plays;index()}
+  store.plays=plays;
+  const arm=new Map();for(let from=0;;from+=1000){const r=await sb.from('armado').select('programa,pos,tema_i,artista,tema,dur').order('programa').order('pos').range(from,from+999);
+    if(r.error)throw r.error;for(const x of r.data)(arm.get(x.programa)||arm.set(x.programa,[]).get(x.programa)).push({i:x.tema_i,a:x.artista,t:x.tema,d:x.dur});
+    if(r.data.length<1000)break}
+  store.arm=arm;index()}
 let playsBy=new Map();
-function index(){playsBy=new Map();for(const p of store.plays){if(p.i==null)continue;(playsBy.get(p.i)||playsBy.set(p.i,[]).get(p.i)).push(p)}
+function armPlays(){const emi=new Set(store.plays.map(p=>p.prog)),out=[];
+  for(const [day,items] of store.arm){const prog=+new Date(day+'T12:00:00');if(emi.has(prog))continue;const d0=+new Date(day+'T00:00:00');
+    for(const x of sched(items))out.push({i:x.i,a:x.a,t:x.t,ts:d0+x.start*1000,prog,f:'armado'})}return out}
+function index(){playsBy=new Map();for(const p of store.plays.concat(armPlays())){if(p.i==null)continue;(playsBy.get(p.i)||playsBy.set(p.i,[]).get(p.i)).push(p)}
   for(const l of playsBy.values())l.sort((a,b)=>b.ts-a.ts)}
 await loadAll();
 const dm=d=>`${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
@@ -176,9 +216,17 @@ function defTarget(){const last=store.plays.length?Math.max(...store.plays.map(p
 let target=+localStorage.getItem('c100_fecha')||0;if(!target||target<noon(new Date())-3*864e5)target=defTarget();
 function setTarget(v){target=v;localStorage.setItem('c100_fecha',v);fechaEl.value=ymd(new Date(v));fechaTxt.textContent=dm(new Date(v))}
 setTarget(target);
-fechaEl.addEventListener('change',()=>{if(fechaEl.value){setTarget(noon(new Date(fechaEl.value+'T12:00:00')));render()}});
-const dist=p=>Math.round((p.prog-target)/864e5);
-const rel=d=>d===0?'en este mismo día':d<0?(d===-1?'1 día antes':`${-d} días antes`):(d===1?'1 día después':`${d} días después`);
+fechaEl.addEventListener('change',()=>{if(fechaEl.value){setTarget(noon(new Date(fechaEl.value+'T12:00:00')));render();renderProg()}});
+// distancia en programas (viernes y sábados): negativo = antes del que se arma
+function dist(p){const x=p.prog,t=target;if(x===t)return 0;const past=x<t,lo=Math.min(x,t),hi=Math.max(x,t);let n=0;
+  for(const d=new Date(lo);+d<=hi;d.setDate(d.getDate()+1)){const v=noon(d),wd=d.getDay();
+    if(past?(v>=x&&v<t&&(wd===5||wd===6||v===x)):(v>t&&v<=x&&(wd===5||wd===6||v===x)))n++}
+  return past?-n:n}
+const rel=n=>n===0?'en este mismo programa':n===-1?'el programa anterior':n<0?`hace ${-n} programas`:n===1?'el programa siguiente':`${n} programas después`;
+// diferencia de horario contra donde iría ahora (el final de lo armado)
+const slotSec=()=>{const it=sched(store.arm.get(ymd(new Date(target)))||[]);return it.length?Math.min(it[it.length-1].start+(it[it.length-1].d||DEFDUR),END-60):START};
+function hd(p){const d=new Date(p.ts);let sec=d.getHours()*3600+d.getMinutes()*60;if(d.getHours()<6)sec+=86400;
+  const h=Math.round((sec-slotSec())/3600);return h===0?'misma hora':(h>0?'+':'−')+Math.abs(h)+' hs'}
 const byNear=l=>l.slice().sort((a,b)=>Math.abs(dist(a))-Math.abs(dist(b))||dist(a)-dist(b)||b.ts-a.ts);
 
 /* ---------- buscador ---------- */
@@ -204,10 +252,10 @@ function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];
   if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}
   render();window.scrollTo({top:0,behavior:'smooth'})}
 function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class="never">No salió</span>`;
-  const p=byNear(l)[0],d=dist(p);return `<span class="${Math.abs(d)<=7?'recent':''}">${esc(fmtPlay(p))}</span><small>${rel(d)}${l.length>1?` · ${l.length} veces`:''}</small>`}
+  const p=byNear(l)[0],d=dist(p);return `<span class="${Math.abs(d)<=2?'recent':''}">${esc(fmtPlay(p))}</span><small>${rel(d)} · ${hd(p)}${l.length>1?` · ${l.length} veces`:''}</small>`}
 function rowHtml(m,t,old,badge){const d=(m.b&&t.b)?m.b-t.b:null;
   return `<div class="row ${old?'old':''}" tabindex="0" role="button" data-i="${m.i}">${badge}
-    <span class="nm">${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span></span>
+    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} a la programación y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span>
     <span class="when">${airedTxt(m.i)}</span></div>`}
 /* ---------- Tidal en vivo ---------- */
@@ -230,15 +278,15 @@ function render(){
   const fam=t.f!=null?D.fams[t.f]:'';
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
   <div class="tags"><span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${fam?`<span class="tag">Familia Tidal: ${esc(fam)}</span>`:''}</div>
-  ${t.tid?`<div class="listen"><button type="button" class="btn pri" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en la app de Tidal</a></div>`:''}<div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${byNear(l).slice(0,4).map(p=>esc(fmtPlay(p))+' ('+rel(dist(p))+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
+  <div class="listen"><button type="button" class="btn pri" data-add="${t.i}">+ Agregar a la programación</button>${t.tid?`<button type="button" class="btn" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en la app de Tidal</a>`:''}</div><div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${byNear(l).slice(0,4).map(p=>esc(fmtPlay(p))+' ('+rel(dist(p))+', '+hd(p)+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
   if(!t.co.length&&!t.tid){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`;return}
-  const win=hideDays===''?7:+hideDays;
+  const win=hideDays===''?2:+hideDays;
   let rows=t.co.map(([j,lv],rank)=>{const m=byI.get(j),pl=playsBy.get(j)||[];
     const recent=pl.some(p=>Math.abs(dist(p))<=win);return{m,lv,rank,recent}});
   if(hideDays!=='')rows=rows.filter(r=>!r.recent);
   rows.sort((a,b)=>(a.recent-b.recent)||(b.lv-a.lv)||(a.rank-b.rank));
   h+=`<div class="bar"><h3>Pueden ir después (${rows.length})</h3><label>Mostrar
-   <select id="hide"><option value=""${hideDays===''?' selected':''}>todos (los que están a menos de 1 semana van al final)</option><option value="0"${hideDays==='0'?' selected':''}>ocultar los que ya están ese mismo día</option><option value="7"${hideDays==='7'?' selected':''}>ocultar los de 1 semana antes o después</option><option value="14"${hideDays==='14'?' selected':''}>ocultar los de 2 semanas antes o después</option></select></label></div>
+   <select id="hide"><option value=""${hideDays===''?' selected':''}>todos (los que salieron a 2 programas o menos van al final)</option><option value="0"${hideDays==='0'?' selected':''}>ocultar los que ya están en este programa</option><option value="2"${hideDays==='2'?' selected':''}>ocultar los de 2 programas antes o después</option><option value="4"${hideDays==='4'?' selected':''}>ocultar los de 4 programas antes o después</option></select></label></div>
   <div class="list">${rows.map(r=>rowHtml(r.m,t,r.recent,`<span class="lvl l${r.lv}">${['Parecido','Bien','Muy bien'][r.lv]}</span>`)).join('')||'<p class="empty" style="padding:16px">Todas las sugeridas salieron en ese período.</p>'}</div>`;
   if(t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></div>`).join('')}</div>`;
   if(t.tid)h+=`<div class="bar"><h3>Tidal hoy</h3><button class="btn" type="button" id="liveBtn">${live.has(t.tid)&&live.get(t.tid)!=='cargando'?'Volver a preguntar':'Preguntarle a Tidal ahora'}</button></div><div id="live">${liveHtml(t)}</div>`;
@@ -247,13 +295,74 @@ function render(){
 const player=document.getElementById('player'),pframe=document.getElementById('pframe');
 function play(tid){pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid);player.hidden=false;document.body.classList.add('playing')}
 document.getElementById('pclose').addEventListener('click',()=>{pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
-view.addEventListener('click',e=>{const pb=e.target.closest&&e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}if(e.target.id==='liveBtn'){askLive(byI.get(cur));return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
-view.addEventListener('keydown',e=>{if(e.target.closest('[data-play]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
+view.addEventListener('click',e=>{const ab=e.target.closest&&e.target.closest('[data-add]');if(ab){addItem(+ab.dataset.add);if(ab.dataset.go)pick(+ab.dataset.add,false);return}
+  const pb=e.target.closest&&e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}if(e.target.id==='liveBtn'){askLive(byI.get(cur));return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
+view.addEventListener('keydown',e=>{if(e.target.closest('[data-play],[data-add]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
 view.addEventListener('change',e=>{if(e.target.id==='hide'){hideDays=e.target.value;render()}});
 trailEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='copy'){const txt=trail.map((i,k)=>{const t=byI.get(i);return `${k+1}. ${t.a} - ${t.t}${t.b?' ('+t.b+' BPM)':''}`}).join('\n');
     try{await navigator.clipboard.writeText(txt);b.textContent='Copiado ✓'}catch(err){b.textContent='No se pudo copiar'}setTimeout(()=>b.textContent='Copiar bloque',1800);return}
   cur=+b.dataset.i;render()});
+
+/* ---------- programación que se arma ---------- */
+const progPane=document.getElementById('progPane'),sugPane=document.getElementById('sugPane'),tabS=document.getElementById('tabS'),tabP=document.getElementById('tabP');
+const toastEl=document.getElementById('toast');let toastT=null;
+function toast(m){toastEl.textContent=m;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>toastEl.hidden=true,2600)}
+function showTab(p){tabS.setAttribute('aria-selected',!p);tabP.setAttribute('aria-selected',!!p);sugPane.hidden=!!p;progPane.hidden=!p;if(p)renderProg()}
+tabS.addEventListener('click',()=>showTab(false));tabP.addEventListener('click',()=>showTab(true));
+const pday=()=>ymd(new Date(target));
+const curItems=()=>store.arm.get(pday())||[];
+const pend=new Set();let saveT=null;const saveEl=document.getElementById('saveMsg');
+function setSave(m,err){saveEl.textContent=m;saveEl.classList.toggle('err',!!err)}
+function changed(){pend.add(pday());index();render();renderProg();setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,700)}
+async function flush(){for(const p of [...pend]){const items=(store.arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d}));
+    const r=await sb.rpc('guardar_armado',{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message+'. Tocá Actualizar o probá de nuevo.',true);return}pend.delete(p)}
+  setSave('Guardado ✓');huellaOk()}
+function addItem(i){const m=byI.get(i);if(!m)return;const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});store.arm.set(pday(),it);
+  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}`);changed()}
+function renderProg(){const it=sched(curItems()),n=it.length;
+  const total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
+  document.getElementById('progSum').textContent=n?` · ${n} temas · ${falta>=0?'faltan '+fdur(falta):'sobran '+fdur(-falta)}`:'';
+  if(progPane.hidden)return;
+  if(!n){progPane.innerHTML=`<p class="empty">Todavía no hay temas para el ${esc(dm(new Date(target)))}. Buscá el tema de apertura, y en su ficha tocá <b>+ Agregar a la programación</b>. Arranca a las 13:00.</p>`;return}
+  let h=`<div class="psum"><b>${esc(dm(new Date(target)))} · 13:00 a 01:00</b><span>${n} temas · ${fdur(total)} · termina ${hm(START+total)}</span><span class="${falta>=0?'ok':'over'}">${falta>=0?'faltan '+fdur(falta):'te pasaste '+fdur(-falta)}</span>
+    <button type="button" class="btn" id="pcopy">Copiar programación</button></div>`;
+  const nod=it.filter(x=>!x.d).length;if(nod)h+=`<p class="hint">${nod} tema${nod>1?'s':''} sin duración en Tidal: les calculo 3:30 (marcados con *).</p>`;
+  let blk=null;h+='<div class="plist">';
+  it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
+    if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas</small></div><div class="plist">`}
+    const m=byI.get(x.i);
+    h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph">${hm(x.start)}</span>
+      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></span>
+      <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
+      <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>`});
+  h+='</div>';const last=it[n-1];
+  h+=`<p style="margin-top:16px"><button type="button" class="btn pri" data-go="${last.i??''}">Seguir desde el último tema (${esc(last.t)})</button></p>`;
+  progPane.innerHTML=h.replace('<div class="plist"></div>','')}
+progPane.addEventListener('click',async e=>{const t=e.target;
+  const pb=t.closest('[data-play]');if(pb){play(pb.dataset.play);return}
+  const mv=t.closest('[data-mv]');if(mv){const k=+mv.dataset.mv,j=k+(+mv.dataset.dir),it=curItems().slice();if(j<0||j>=it.length)return;[it[k],it[j]]=[it[j],it[k]];store.arm.set(pday(),it);changed();return}
+  const rm=t.closest('[data-rm]');if(rm){const it=curItems().slice();const [x]=it.splice(+rm.dataset.rm,1);store.arm.set(pday(),it);toast('Quitado: '+x.t);changed();return}
+  const go=t.closest('[data-go]');if(go&&go.dataset.go!==''){showTab(false);pick(+go.dataset.go,true);return}
+  if(t.id==='pcopy'){const txt=sched(curItems()).map(x=>`${hm(x.start)}  ${x.a} - ${x.t}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Programación copiada ✓')}catch(err){toast('No se pudo copiar')}}});
+progPane.addEventListener('keydown',e=>{const go=e.target.closest('[data-go]');if(go&&(e.key==='Enter'||e.key===' ')&&go.dataset.go!==''){e.preventDefault();showTab(false);pick(+go.dataset.go,true)}});
+
+/* ---------- actualizar y avisos ---------- */
+const banner=document.getElementById('banner'),bannerTxt=document.getElementById('bannerTxt');
+let lastH=null,newApp=false;
+async function getH(){try{const r=await sb.rpc('huella');return r.error?null:r.data}catch(e){return null}}
+async function huellaOk(){lastH=await getH()}
+async function check(){if(document.hidden||pend.size)return;const msg=[];
+  const h=await getH();if(h&&lastH&&h!==lastH)msg.push('se subieron programaciones o alguien cambió lo armado');
+  try{const tx=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=tx.match(/const APP_V='([^']+)'/);if(m&&m[1]!==APP_V){newApp=true;msg.push('hay una versión nueva de la app')}}catch(e){}
+  if(msg.length){bannerTxt.textContent='Hay cambios nuevos: '+msg.join(' y ')+'.';banner.hidden=false}}
+async function refresh(){if(newApp){location.reload();return}
+  const b=document.getElementById('refresh');b.disabled=true;b.textContent='Actualizando…';
+  try{if(pend.size){clearTimeout(saveT);await flush()}await loadAll();await huellaOk();banner.hidden=true;stat();render();renderProg();toast('Actualizado ✓')}
+  catch(err){toast('No se pudo actualizar: '+(err.message||err))}
+  b.disabled=false;b.textContent='Actualizar'}
+document.getElementById('refresh').addEventListener('click',refresh);document.getElementById('bannerBtn').addEventListener('click',refresh);
+huellaOk();setInterval(check,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 
 /* ---------- CSV ---------- */
 const dlg=document.getElementById('dlg'),upMsg=document.getElementById('upMsg');
@@ -340,16 +449,16 @@ const missList=plays=>{const miss=plays.filter(p=>p.i==null).map(p=>`${p.a} - ${
     if(store.files.some(x=>x.name===f.name)&&!confirm(`Ya subiste un archivo llamado "${f.name}". ¿Lo cargo igual?`)){out.push(`<p>${esc(f.name)}: no lo cargué (ya estaba).</p>`);continue}
     try{const ok=await saveFile(f.name,plays,[]);out.push(`<p><b>${esc(f.name)}</b>: ${plays.length} temas, ${ok} reconocidos del catálogo.${missList(plays)}`)}
     catch(err){out.push(`<p>${esc(f.name)}: no se pudo guardar (${esc(err.message||err)}). Probá de nuevo.</p>`)}}
-  upMsg.innerHTML=out.join('');e.target.value='';files();stat();render()});
+  upMsg.innerHTML=out.join('');e.target.value='';files();stat();render();renderProg();huellaOk()});
 function files(){document.getElementById('files').innerHTML=store.files.length?store.files.slice().reverse().map(f=>`<div><span>${esc(f.name)} · ${f.n} temas (${f.ok} reconocidos)</span><button type="button" data-f="${esc(f.id)}">Quitar</button></div>`).join(''):''}
 document.getElementById('files').addEventListener('click',async e=>{const b=e.target.closest('button[data-f]');if(!b)return;const id=b.dataset.f;
   const f=store.files.find(x=>x.id===id);if(!confirm(`¿Quitar "${f?f.name:id}" y sus emisiones?`))return;
   const r=await sb.from('archivos').delete().eq('id',id);if(r.error){upMsg.textContent='No se pudo quitar: '+r.error.message;return}
-  store.files=store.files.filter(f=>f.id!==id);store.plays=store.plays.filter(p=>p.f!==id);index();files();stat();render()});
+  store.files=store.files.filter(f=>f.id!==id);store.plays=store.plays.filter(p=>p.f!==id);index();files();stat();render();huellaOk()});
 function stat(){const n=store.plays.length;const last=n?Math.max(...store.plays.map(p=>p.prog)):0;
   document.getElementById('stat').textContent=n?`${n} temas cargados · hasta ${dm(new Date(last))}`:'Sin programaciones cargadas'}
 document.getElementById('foot').textContent=`Catálogo: ${T.length} temas de "Clasificación catálogo" (${T.filter(t=>t.co.length).length} con datos de Tidal). Sugerencias calculadas con las radios de Tidal el ${D.generado.split('-').reverse().join('/')}. Las programaciones se guardan en la base y se ven desde cualquier dispositivo.`;
-stat();render();q.focus();
+stat();render();renderProg();q.focus();
 }
 const show=id=>{for(const x of ['login','loading','app'])document.getElementById(x).hidden=x!==id};
 let started=false;
