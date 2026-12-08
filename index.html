@@ -128,7 +128,14 @@ body.playing main{padding-bottom:140px}
 body.playing .toast{bottom:130px}
 .save{font-size:13px;color:var(--mute);margin-left:auto;align-self:center}.save.err{color:var(--acc)}
 @media(max-width:700px){.prow{grid-template-columns:48px minmax(0,1fr) 48px;}.prow .bpm{display:none}.prow .pact{grid-column:1/4;justify-content:flex-start}}
-@media(max-width:700px){.row{grid-template-columns:78px minmax(0,1fr) 64px;}.row .when{grid-column:2/4;text-align:left}.top h1{font-size:19px}}
+@media(max-width:700px){.row{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"nm nm bpm" "lvl when when";gap:10px 12px;padding:14px}
+.row .nm{grid-area:nm;align-items:flex-start}.row .nm .add,.row .nm .play{flex:none;margin-top:2px}
+.row .nm b{display:block;font-size:16px;line-height:1.25}.row .nm .tx>span{display:block;font-size:15px}
+.row .bpm{grid-area:bpm;align-self:start;font-size:15px}
+.row .lvl{grid-area:lvl;align-self:center;font-size:12px}
+.row .when{grid-area:when;text-align:left;font-size:13px;color:var(--mute);align-self:center}
+.player{padding:6px 10px}.player iframe{height:84px}
+.top h1{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -178,7 +185,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612081603';
+const APP_V='202612081608';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
