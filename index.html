@@ -81,6 +81,16 @@ dialog::backdrop{background:#000a}
 .login p{color:var(--mute)}.login form{display:flex;gap:8px;flex-wrap:wrap}.login input{flex:1 1 220px;font-size:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);min-height:44px}
 .lmsg{min-height:1.5em}.loading{color:var(--mute);text-align:center;margin-top:30vh}
 .out{background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline;min-height:44px}
+.play{background:var(--acc);color:#1a0d0a;border:0;border-radius:50%;width:34px;height:34px;min-width:34px;cursor:pointer;font-size:13px;line-height:34px;text-align:center;padding:0;margin-right:10px;vertical-align:middle}
+.play:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.nm{display:flex;align-items:center}.nm>span.tx{min-width:0}
+.listen{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.listen a{color:var(--mute);font-size:14px}
+.fuera div{display:flex;align-items:center}
+.player{position:fixed;left:0;right:0;bottom:0;background:#0e1220;border-top:1px solid var(--line);padding:8px max(4vw,14px);display:flex;gap:10px;align-items:center;z-index:20}
+.player iframe{flex:1;height:96px;border:0;border-radius:10px;background:var(--bg2)}
+.player button{background:none;border:1px solid var(--line);border-radius:10px;color:var(--ink);min-width:44px;min-height:44px;cursor:pointer}
+body.playing main{padding-bottom:140px}
 @media(max-width:700px){.row{grid-template-columns:78px minmax(0,1fr) 64px;}.row .when{grid-column:2/4;text-align:left}.top h1{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -110,6 +120,7 @@ dialog::backdrop{background:#000a}
   <div id="view"></div>
   <p class="note" id="foot"></p>
 </main>
+<div class="player" id="player" hidden><iframe id="pframe" title="Reproductor de Tidal" allow="encrypted-media; autoplay" src="about:blank"></iframe><button type="button" id="pclose" aria-label="Cerrar reproductor">✕</button></div>
 
 <dialog id="dlg"><div class="dlg">
   <h3>Subir programación</h3>
@@ -196,7 +207,7 @@ function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class
   const p=byNear(l)[0],d=dist(p);return `<span class="${Math.abs(d)<=7?'recent':''}">${esc(fmtPlay(p))}</span><small>${rel(d)}${l.length>1?` · ${l.length} veces`:''}</small>`}
 function rowHtml(m,t,old,badge){const d=(m.b&&t.b)?m.b-t.b:null;
   return `<div class="row ${old?'old':''}" tabindex="0" role="button" data-i="${m.i}">${badge}
-    <span class="nm"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span>
+    <span class="nm">${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span>
     <span class="when">${airedTxt(m.i)}</span></div>`}
 /* ---------- Tidal en vivo ---------- */
@@ -206,7 +217,7 @@ function liveHtml(t){const r=live.get(t.tid);if(!r)return'';if(r==='cargando')re
   const inC=[],out=[];for(const x of r.tracks){const m=byTid.get(+x.id);if(m&&m.i!==t.i)inC.push(m);else if(!m)out.push(x)}
   if(!r.tracks.length)return'<p class="empty">Tidal no devolvió temas parecidos para este.</p>';
   return (inC.length?`<p class="hint">${inC.length} de los que sugiere Tidal hoy están en el catálogo:</p><div class="list">${inC.map(m=>rowHtml(m,t,false,'<span class="lvl l1">Tidal hoy</span>')).join('')}</div>`:'<p class="hint">Ninguno de los que sugiere hoy está en el catálogo.</p>')+
-    (out.length?`<p class="hint" style="margin-top:14px">Fuera del catálogo:</p><div class="fuera">${out.map(x=>`<div><b>${esc(x.title)}${x.version?' ('+esc(x.version)+')':''}</b><br><small>${esc((x.artists||[]).join(', '))}</small></div>`).join('')}</div>`:'')}
+    (out.length?`<p class="hint" style="margin-top:14px">Fuera del catálogo:</p><div class="fuera">${out.map(x=>`<div><button type="button" class="play" data-play="${+x.id}" aria-label="Escuchar ${esc(x.title)}">▶</button><span><b>${esc(x.title)}${x.version?' ('+esc(x.version)+')':''}</b><br><small>${esc((x.artists||[]).join(', '))}</small></span></div>`).join('')}</div>`:'')}
 async function askLive(t){live.set(t.tid,'cargando');render();
   try{const r=await sb.functions.invoke('tidal',{body:{tid:t.tid}});live.set(t.tid,r.error?{ok:false,error:r.error.message}:r.data)}
   catch(err){live.set(t.tid,{ok:false,error:String(err.message||err)})}
@@ -219,7 +230,7 @@ function render(){
   const fam=t.f!=null?D.fams[t.f]:'';
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
   <div class="tags"><span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${fam?`<span class="tag">Familia Tidal: ${esc(fam)}</span>`:''}</div>
-  <div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${byNear(l).slice(0,4).map(p=>esc(fmtPlay(p))+' ('+rel(dist(p))+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
+  ${t.tid?`<div class="listen"><button type="button" class="btn pri" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en la app de Tidal</a></div>`:''}<div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${byNear(l).slice(0,4).map(p=>esc(fmtPlay(p))+' ('+rel(dist(p))+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
   if(!t.co.length&&!t.tid){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`;return}
   const win=hideDays===''?7:+hideDays;
   let rows=t.co.map(([j,lv],rank)=>{const m=byI.get(j),pl=playsBy.get(j)||[];
@@ -233,8 +244,11 @@ function render(){
   if(t.tid)h+=`<div class="bar"><h3>Tidal hoy</h3><button class="btn" type="button" id="liveBtn">${live.has(t.tid)&&live.get(t.tid)!=='cargando'?'Volver a preguntar':'Preguntarle a Tidal ahora'}</button></div><div id="live">${liveHtml(t)}</div>`;
   view.innerHTML=h;
 }
-view.addEventListener('click',e=>{if(e.target.id==='liveBtn'){askLive(byI.get(cur));return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
-view.addEventListener('keydown',e=>{const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
+const player=document.getElementById('player'),pframe=document.getElementById('pframe');
+function play(tid){pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid);player.hidden=false;document.body.classList.add('playing')}
+document.getElementById('pclose').addEventListener('click',()=>{pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
+view.addEventListener('click',e=>{const pb=e.target.closest&&e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}if(e.target.id==='liveBtn'){askLive(byI.get(cur));return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
+view.addEventListener('keydown',e=>{if(e.target.closest('[data-play]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
 view.addEventListener('change',e=>{if(e.target.id==='hide'){hideDays=e.target.value;render()}});
 trailEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='copy'){const txt=trail.map((i,k)=>{const t=byI.get(i);return `${k+1}. ${t.a} - ${t.t}${t.b?' ('+t.b+' BPM)':''}`}).join('\n');
