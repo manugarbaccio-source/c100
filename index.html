@@ -157,7 +157,7 @@ body.playing .toast{bottom:130px}
 <div class="banner" id="banner" hidden role="status"><span id="bannerTxt">Hay cambios nuevos.</span><button type="button" id="bannerBtn">Actualizar</button></div>
 <main>
   <div class="search">
-    <input id="q" type="search" autocomplete="off" placeholder="Escribí un tema o artista y apretá Enter" aria-label="Buscar tema o artista">
+    <input id="q" type="search" autocomplete="off" placeholder="Tema, artista, estilo (house) o BPM (105 bpm) y Enter" aria-label="Buscar tema o artista">
     <div class="drop" id="drop" hidden role="listbox"></div>
   </div>
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
@@ -186,7 +186,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612082034';
+const APP_V='202612082041';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -203,7 +203,8 @@ const akey=(a,t)=>normA(a).replace(/ /g,'')+'|'+norm(t).replace(/ /g,'');const a
 /* ---------- emisiones (en la base) ---------- */
 let store={files:[],plays:[],arm:new Map()};
 const START=13*3600,END=25*3600,DEFDUR=210;
-function sched(items){let s=START;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);return r})}
+const hourly=(s0,items)=>{let s=s0,hs=s0;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);if(s-hs>=3600){hs+=3600*Math.floor((s-hs)/3600);s=hs}return r})};
+function sched(items){return hourly(START,items)}
 const hm=sec=>String(Math.floor(sec/3600)%24).padStart(2,'0')+':'+String(Math.floor(sec%3600/60)).padStart(2,'0');
 const fdur=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return h?`${h} h ${String(m).padStart(2,'0')} min`:`${m}:${String(x).padStart(2,'0')}`};
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -255,19 +256,36 @@ const byNear=l=>l.slice().sort((a,b)=>Math.abs(dist(a))-Math.abs(dist(b))||dist(
 /* ---------- buscador ---------- */
 const q=document.getElementById('q'),drop=document.getElementById('drop');
 let hits=[],hi=0;
-function find(s){s=key(s);if(!s)return[];
-  const w=s.split(/\s+/);const r=T.filter(t=>w.every(x=>t.s.includes(x)));
-  r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||((b.co.length>0)-(a.co.length>0))||a.s.localeCompare(b.s));return r.slice(0,8)}
+function find(s){return search(s).r.slice(0,8)}
 function showDrop(){if(!hits.length){drop.hidden=true;return}
   drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${esc(t.c)}</small></button>`).join('');drop.hidden=false}
 q.addEventListener('input',()=>{hits=find(q.value);hi=0;showDrop()});
 q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showDrop();e.preventDefault()}
   else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showDrop();e.preventDefault()}
-  else if(e.key==='Enter'){if(!hits.length)hits=find(q.value);if(hits.length){pick(hits[hi].i,true)}else{view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo. Probá con menos palabras o solo el artista.</p>`}}
+  else if(e.key==='Enter'){const R=search(q.value);if(R.bpm!=null||R.tags.length){showList(R);return}if(!hits.length)hits=find(q.value);if(hits.length){pick(hits[hi].i,true)}else{view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo. Probá con menos palabras o solo el artista.</p>`}}
   else if(e.key==='Escape'){drop.hidden=true}});
 drop.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,true)});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))drop.hidden=true});
 
+
+const tagOf=t=>{const y=String(t.y||'');const d=/^(19|20)\d\d$/.test(y)?y.slice(2,3)+'0s '+y.slice(0,3)+'0s':'';return key([t.e,t.c,t.dec||'',d,t.tipo||'',t.asp?'aspen':''].join(' '))};
+for(const t of T)t.tg=tagOf(t);
+const tagWord=w=>{let a=0,b=0;for(const t of T){if(t.tg.includes(w))a++;if(t.s.includes(w))b++}return a>b};
+function parseQ(raw){let s=String(raw||''),bpm=null;const m=s.match(/(\d{2,3})\s*bpm|bpm\s*(\d{2,3})/i);
+  if(m){bpm=+(m[1]||m[2]);s=s.replace(m[0],' ')}else if(/^\s*\d{2,3}\s*$/.test(s)&&+s>=60&&+s<=220){bpm=+s;s=''}
+  const w=key(s).split(/\s+/).filter(Boolean);return{bpm,w,tags:w.filter(tagWord)}}
+function search(raw){const P=parseQ(raw);if(!P.w.length&&P.bpm==null)return{...P,r:[]};
+  let r=T.filter(t=>P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));
+  if(P.bpm!=null)r=r.filter(t=>t.b&&Math.abs(t.b-P.bpm)<=5);
+  const s=P.w.join(' ');
+  r.sort((a,b)=>(P.bpm!=null?Math.abs(a.b-P.bpm)-Math.abs(b.b-P.bpm):0)||(b.s.startsWith(s)-a.s.startsWith(s))||((b.co.length>0)-(a.co.length>0))||a.s.localeCompare(b.s));
+  return{...P,r}}
+function showList(R){cur=null;trail=[];drop.hidden=true;
+  const what=[R.bpm!=null?`${R.bpm-5} a ${R.bpm+5} BPM`:'',R.w.length?`"${R.w.join(' ')}"`:''].filter(Boolean).join(' · ');
+  const ref={b:R.bpm};
+  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>200?'<span class="hint">Muestro los primeros 200; sumá otra palabra para achicar.</span>':''}</div>`+
+    (R.r.length?`<div class="list">${R.r.slice(0,200).map(m=>rowHtml(m,ref,false,`<span class="lvl l0">${esc(m.c)}</span>`)).join('')}</div>`:`<p class="empty">No hay temas con eso. Probá con otro BPM o estilo.</p>`);
+  trailEl.innerHTML='';window.scrollTo({top:0,behavior:'smooth'})}
 /* ---------- vista del tema ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');
 let cur=null,trail=[],hideDays='';
@@ -358,7 +376,7 @@ function renderProg(){const it=sched(curItems()),n=it.length;
   const nod=it.filter(x=>!x.d).length;if(nod)h+=`<p class="hint">${nod} tema${nod>1?'s':''} sin duración en Tidal: les calculo 3:30 (marcados con *).</p>`;
   let blk=null;h+='<div class="plist">';
   it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
-    if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas</small></div><div class="plist">`}
+    if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
     const m=byI.get(x.i);
     h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph">${hm(x.start)}</span>
       <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></span>

@@ -160,7 +160,7 @@ body.playing .toast{bottom:130px}
 </header>
 <main>
   <div class="search">
-    <input id="q" type="search" autocomplete="off" placeholder="Escribí un tema o artista y apretá Enter" aria-label="Buscar tema o artista">
+    <input id="q" type="search" autocomplete="off" placeholder="Tema, artista, estilo (house) o BPM (105 bpm) y Enter" aria-label="Buscar tema o artista">
     <div class="drop" id="drop" hidden role="listbox"></div>
   </div>
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
@@ -210,11 +210,12 @@ async function loadArm(){arm=await loadTab(CFG.table);try{otherArm=await loadTab
 let otherArm=new Map();
 await loadArm();
 const endOf=day=>FDS?18*3600:new Date(day).getDay()===6?25*3600:24*3600;
-function sched(items,day=target){let s=startOf(day);return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);return r})}
+const hourly=(s0,items)=>{let s=s0,hs=s0;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);if(s-hs>=3600){hs+=3600*Math.floor((s-hs)/3600);s=hs}return r})};
+function sched(items,day=target){return hourly(startOf(day),items)}
 let playsBy=new Map();
 function index(){playsBy=new Map();for(const [i,l] of hist)playsBy.set(i,l.slice());
   for(const [mp,isDR] of [[arm,!FDS],[otherArm,FDS]])for(const [day,items] of mp){const d0=+new Date(day+'T00:00:00'),prog=+new Date(day+'T12:00:00');
-    let st=isDR?18*3600:(new Date(prog).getDay()===0?10:9)*3600;const sc=items.map(x=>{const r={...x,start:st};st+=(x.d||DEFDUR);return r});
+    const sc=hourly(isDR?18*3600:(new Date(prog).getDay()===0?10:9)*3600,items);
     for(const x of sc){if(x.i==null)continue;const ts=d0+x.start*1000;(playsBy.get(x.i)||playsBy.set(x.i,[]).get(x.i)).push({ts,dr:isDR,sab:satOf(prog),prog,src:mp===arm?'armado':'armado '+(isDR?'DR':'FdS')})}}
   for(const l of playsBy.values())l.sort((a,b)=>b.ts-a.ts)}
 index();
@@ -253,17 +254,35 @@ const relW=n=>n===0?'este finde':n===1?'el finde anterior':n>0?`hace ${n} findes
 function lastDR(i){const l=(playsBy.get(i)||[]).filter(p=>FDS?!p.dr:p.dr);if(!l.length)return null;const w=wk();return l.slice().sort((a,b)=>Math.abs(a.sab-w)-Math.abs(b.sab-w)||b.ts-a.ts)[0]}
 /* ---------- buscador ---------- */
 const q=document.getElementById('q'),drop=document.getElementById('drop');let hits=[],hi=0;
-function find(s){s=key(s);if(!s)return[];const w=s.split(/\s+/);const r=T.filter(t=>w.every(x=>t.s.includes(x)));
-  r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||((a.asp||0)-(b.asp||0))||(b.n-a.n)||a.s.localeCompare(b.s));return r.slice(0,8)}
+function find(s){return search(s).r.slice(0,8)}
 function showDrop(){if(!hits.length){drop.hidden=true;return}
   drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${t.asp?'Aspen · ':''}${esc(t.c)} · ${esc(t.e)}</small></button>`).join('');drop.hidden=false}
 q.addEventListener('input',()=>{hits=find(q.value);hi=0;showDrop()});
 q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showDrop();e.preventDefault()}
   else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showDrop();e.preventDefault()}
-  else if(e.key==='Enter'){if(!hits.length)hits=find(q.value);if(hits.length)pick(hits[hi].i,true);else view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo DR.</p>`}
+  else if(e.key==='Enter'){const R=search(q.value);if(R.bpm!=null||R.tags.length){showList(R);return}if(!hits.length)hits=find(q.value);if(hits.length)pick(hits[hi].i,true);else view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo DR.</p>`}
   else if(e.key==='Escape')drop.hidden=true});
 drop.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,true)});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))drop.hidden=true});
+
+const tagOf=t=>{const y=String(t.y||'');const d=/^(19|20)\d\d$/.test(y)?y.slice(2,3)+'0s '+y.slice(0,3)+'0s':'';return key([t.e,t.c,t.dec||'',d,t.tipo||'',t.asp?'aspen':''].join(' '))};
+for(const t of T)t.tg=tagOf(t);
+const tagWord=w=>{let a=0,b=0;for(const t of T){if(t.tg.includes(w))a++;if(t.s.includes(w))b++}return a>b};
+function parseQ(raw){let s=String(raw||''),bpm=null;const m=s.match(/(\d{2,3})\s*bpm|bpm\s*(\d{2,3})/i);
+  if(m){bpm=+(m[1]||m[2]);s=s.replace(m[0],' ')}else if(/^\s*\d{2,3}\s*$/.test(s)&&+s>=60&&+s<=220){bpm=+s;s=''}
+  const w=key(s).split(/\s+/).filter(Boolean);return{bpm,w,tags:w.filter(tagWord)}}
+function search(raw){const P=parseQ(raw);if(!P.w.length&&P.bpm==null)return{...P,r:[]};
+  let r=T.filter(t=>P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));
+  if(P.bpm!=null)r=r.filter(t=>t.b&&Math.abs(t.b-P.bpm)<=5);
+  const s=P.w.join(' ');
+  r.sort((a,b)=>(P.bpm!=null?Math.abs(a.b-P.bpm)-Math.abs(b.b-P.bpm):0)||(b.s.startsWith(s)-a.s.startsWith(s))||((a.asp||0)-(b.asp||0))||(b.n-a.n)||a.s.localeCompare(b.s));
+  return{...P,r}}
+function showList(R){cur=null;trail=[];drop.hidden=true;
+  const what=[R.bpm!=null?`${R.bpm-5} a ${R.bpm+5} BPM`:'',R.w.length?`"${R.w.join(' ')}"`:''].filter(Boolean).join(' · ');
+  const ref={b:R.bpm};
+  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>200?'<span class="hint">Muestro los primeros 200; sumá otra palabra para achicar.</span>':''}</div>`+
+    (R.r.length?`<div class="list">${R.r.slice(0,200).map(m=>rowHtml(m,ref,0,null,`<span class="lvl l0">${esc(m.c)}</span>`)).join('')}</div>`:`<p class="empty">No hay temas con eso. Probá con otro BPM o estilo.</p>`);
+  trailEl.innerHTML='';window.scrollTo({top:0,behavior:'smooth'})}
 /* ---------- ficha ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=false;
 function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
@@ -329,7 +348,7 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
     <button type="button" class="btn" id="pcopy">Copiar programación</button></div>`;
   let blk=null;h+='<div class="plist">';
   it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
-    if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas</small></div><div class="plist">`}
+    if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
     const m=byI.get(x.i),r=x.i!=null?rules(x.i).filter(s=>s!=='ya está en este programa'):[];
     h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph">${hm(x.start)}</span>
       <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}</span></span>
