@@ -186,7 +186,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612081902';
+const APP_V='202612081904';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -316,8 +316,12 @@ function render(){
   view.innerHTML=h;
 }
 const player=document.getElementById('player'),pframe=document.getElementById('pframe');
-function play(tid){pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid);player.hidden=false;document.body.classList.add('playing')}
-document.getElementById('pclose').addEventListener('click',()=>{pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
+let wantPlay=false;const sendPlay=()=>{if(wantPlay&&pframe.contentWindow)pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*')};
+window.addEventListener('message',e=>{if(e.source!==pframe.contentWindow)return;let d=e.data;if(typeof d==='string')try{d=JSON.parse(d)}catch(err){return}
+  if(d&&(d.paused===false||'activatePlayerId' in d)){wantPlay=false;return}if(wantPlay)sendPlay()});
+pframe.addEventListener('load',()=>{if(wantPlay)[300,900,1800,3500].forEach(ms=>setTimeout(sendPlay,ms))});
+function play(tid){wantPlay=true;pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid);player.hidden=false;document.body.classList.add('playing')}
+document.getElementById('pclose').addEventListener('click',()=>{wantPlay=false;pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
 view.addEventListener('click',e=>{const ab=e.target.closest&&e.target.closest('[data-add]');if(ab){addItem(+ab.dataset.add);if(ab.dataset.go)pick(+ab.dataset.add,false);return}
   const pb=e.target.closest&&e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}if(e.target.id==='liveBtn'){askLive(byI.get(cur));return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
 view.addEventListener('keydown',e=>{if(e.target.closest('[data-play],[data-add]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
