@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>C100 · Qué va después</title>
+<title>Club 100</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
 .top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px max(4vw,14px);border-bottom:1px solid var(--line);background:#0e1220}
-.top h1{font-size:22px;font-weight:800}.top h1 span{color:var(--acc)}
+.top h1{font-size:22px;font-weight:800;line-height:0}.top h1 img{display:block;height:56px;width:auto}
 .stat{color:var(--mute);font-size:14px}
 .btn{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#1a0d0a}
@@ -124,7 +124,7 @@ body.playing .toast{bottom:130px}
 </head>
 <body>
 <section id="login" class="login" hidden>
-  <h1>C100 <span>·</span> Qué va después</h1>
+  <h1><img src="club100.png" alt="Club 100" width="280" height="158" style="display:block;max-width:100%;height:auto;margin:0 auto 6px"></h1>
   <p>Ingresá tu mail y te mandamos un link para entrar. Solo pueden entrar los mails habilitados.</p>
   <form id="lf"><input id="lmail" type="email" required autocomplete="email" placeholder="tu@mail.com" aria-label="Mail"><button class="btn pri" type="submit">Mandarme el link</button></form>
   <p id="lmsg" class="lmsg" aria-live="polite"></p>
@@ -132,7 +132,7 @@ body.playing .toast{bottom:130px}
 <div id="loading" class="loading">Cargando…</div>
 <div id="app" hidden>
 <header class="top">
-  <h1>C100 <span>·</span> Qué va después</h1>
+  <h1 class="brand"><img src="club100.png" alt="Club 100" width="120" height="68"></h1>
   <span class="stat" id="stat"></span>
   <span><button class="btn" id="refresh" type="button">Actualizar</button> <button class="btn pri" id="upBtn" type="button">Subir programación</button> <button class="out" id="logout" type="button">Salir</button></span>
 </header>
@@ -168,7 +168,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='20261208153918';
+const APP_V='20261208154256';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
