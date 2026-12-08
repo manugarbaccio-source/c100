@@ -119,7 +119,8 @@ body.playing main{padding-bottom:140px}
 .psum b{font-size:18px}.psum .ok{color:var(--ok)}.psum .over{color:var(--acc)}
 .blk{margin-top:14px;color:var(--warn);font-family:Archivo,Inter,sans-serif;font-size:18px;display:flex;justify-content:space-between;align-items:baseline}
 .blk small{color:var(--mute);font-family:Inter,sans-serif;font-size:13px}
-.prow{display:grid;grid-template-columns:56px minmax(0,1fr) 56px 54px 118px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.prow{display:grid;grid-template-columns:84px minmax(0,1fr) 56px 54px 118px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.prow .pn{display:inline-block;min-width:26px;margin-right:4px;color:var(--mute);font-weight:500;font-size:13px}
 .prow.over{opacity:.6}.prow .ph{font-variant-numeric:tabular-nums;font-weight:600}
 .prow .tx{cursor:pointer}.prow .tx small{display:block;color:var(--mute);font-size:13px}
 .prow .pd,.prow .bpm{font-variant-numeric:tabular-nums;text-align:right;color:var(--mute);font-size:14px}
@@ -128,7 +129,7 @@ body.playing main{padding-bottom:140px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:30;max-width:90vw}
 body.playing .toast{bottom:130px}
 .save{font-size:13px;color:var(--mute);margin-left:auto;align-self:center}.save.err{color:var(--acc)}
-@media(max-width:700px){.prow{grid-template-columns:48px minmax(0,1fr) 48px;}.prow .bpm{display:none}.prow .pact{grid-column:1/4;justify-content:flex-start}}
+@media(max-width:700px){.prow{grid-template-columns:78px minmax(0,1fr) 48px;}.prow .bpm{display:none}.prow .pact{grid-column:1/4;justify-content:flex-start}}
 @media(max-width:700px){.row{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"nm nm bpm" "lvl when when";gap:10px 12px;padding:14px}
 .row .nm{grid-area:nm;align-items:flex-start}.row .nm .add,.row .nm .play{flex:none;margin-top:2px}
 .row .nm b{display:block;font-size:16px;line-height:1.25}.row .nm .tx>span{display:block;font-size:15px}
@@ -350,7 +351,7 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
   it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
     if(b!==blk){blk=b;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
     const m=byI.get(x.i),r=x.i!=null?rules(x.i).filter(s=>s!=='ya está en este programa'):[];
-    h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph">${hm(x.start)}</span>
+    h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph"><span class="pn">${k+1}</span>${hm(x.start)}</span>
       <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
       <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>`});
