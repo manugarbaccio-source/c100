@@ -194,6 +194,23 @@ function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];
   render();window.scrollTo({top:0,behavior:'smooth'})}
 function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class="never">No salió</span>`;
   const p=byNear(l)[0],d=dist(p);return `<span class="${Math.abs(d)<=7?'recent':''}">${esc(fmtPlay(p))}</span><small>${rel(d)}${l.length>1?` · ${l.length} veces`:''}</small>`}
+function rowHtml(m,t,old,badge){const d=(m.b&&t.b)?m.b-t.b:null;
+  return `<div class="row ${old?'old':''}" tabindex="0" role="button" data-i="${m.i}">${badge}
+    <span class="nm"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span>
+    <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span>
+    <span class="when">${airedTxt(m.i)}</span></div>`}
+/* ---------- Tidal en vivo ---------- */
+const byTid=new Map(T.filter(x=>x.tid).map(x=>[+x.tid,x])),live=new Map();
+function liveHtml(t){const r=live.get(t.tid);if(!r)return'';if(r==='cargando')return'<p class="hint">Preguntándole a Tidal…</p>';
+  if(!r.ok)return`<p class="empty">Tidal no respondió (${esc(r.error||'error')}). Probá de nuevo en un rato.</p>`;
+  const inC=[],out=[];for(const x of r.tracks){const m=byTid.get(+x.id);if(m&&m.i!==t.i)inC.push(m);else if(!m)out.push(x)}
+  if(!r.tracks.length)return'<p class="empty">Tidal no devolvió temas parecidos para este.</p>';
+  return (inC.length?`<p class="hint">${inC.length} de los que sugiere Tidal hoy están en el catálogo:</p><div class="list">${inC.map(m=>rowHtml(m,t,false,'<span class="lvl l1">Tidal hoy</span>')).join('')}</div>`:'<p class="hint">Ninguno de los que sugiere hoy está en el catálogo.</p>')+
+    (out.length?`<p class="hint" style="margin-top:14px">Fuera del catálogo:</p><div class="fuera">${out.map(x=>`<div><b>${esc(x.title)}${x.version?' ('+esc(x.version)+')':''}</b><br><small>${esc((x.artists||[]).join(', '))}</small></div>`).join('')}</div>`:'')}
+async function askLive(t){live.set(t.tid,'cargando');render();
+  try{const r=await sb.functions.invoke('tidal',{body:{tid:t.tid}});live.set(t.tid,r.error?{ok:false,error:r.error.message}:r.data)}
+  catch(err){live.set(t.tid,{ok:false,error:String(err.message||err)})}
+  if(cur===t.i)render()}
 function render(){
   trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join('')+
     `<button type="button" id="copy">Copiar bloque</button>`:'';
@@ -203,7 +220,7 @@ function render(){
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
   <div class="tags"><span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${fam?`<span class="tag">Familia Tidal: ${esc(fam)}</span>`:''}</div>
   <div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${byNear(l).slice(0,4).map(p=>esc(fmtPlay(p))+' ('+rel(dist(p))+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
-  if(!t.co.length){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`;return}
+  if(!t.co.length&&!t.tid){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`;return}
   const win=hideDays===''?7:+hideDays;
   let rows=t.co.map(([j,lv],rank)=>{const m=byI.get(j),pl=playsBy.get(j)||[];
     const recent=pl.some(p=>Math.abs(dist(p))<=win);return{m,lv,rank,recent}});
@@ -211,15 +228,12 @@ function render(){
   rows.sort((a,b)=>(a.recent-b.recent)||(b.lv-a.lv)||(a.rank-b.rank));
   h+=`<div class="bar"><h3>Pueden ir después (${rows.length})</h3><label>Mostrar
    <select id="hide"><option value=""${hideDays===''?' selected':''}>todos (los que están a menos de 1 semana van al final)</option><option value="0"${hideDays==='0'?' selected':''}>ocultar los que ya están ese mismo día</option><option value="7"${hideDays==='7'?' selected':''}>ocultar los de 1 semana antes o después</option><option value="14"${hideDays==='14'?' selected':''}>ocultar los de 2 semanas antes o después</option></select></label></div>
-  <div class="list">${rows.map(r=>{const m=r.m,d=(m.b&&t.b)?m.b-t.b:null;
-    return `<div class="row ${r.recent?'old':''}" tabindex="0" role="button" data-i="${m.i}"><span class="lvl l${r.lv}">${['Parecido','Bien','Muy bien'][r.lv]}</span>
-    <span class="nm"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span>
-    <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span>
-    <span class="when">${airedTxt(m.i)}</span></div>`}).join('')||'<p class="empty" style="padding:16px">Todas las sugeridas salieron en ese período.</p>'}</div>`;
+  <div class="list">${rows.map(r=>rowHtml(r.m,t,r.recent,`<span class="lvl l${r.lv}">${['Parecido','Bien','Muy bien'][r.lv]}</span>`)).join('')||'<p class="empty" style="padding:16px">Todas las sugeridas salieron en ese período.</p>'}</div>`;
   if(t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></div>`).join('')}</div>`;
+  if(t.tid)h+=`<div class="bar"><h3>Tidal hoy</h3><button class="btn" type="button" id="liveBtn">${live.has(t.tid)&&live.get(t.tid)!=='cargando'?'Volver a preguntar':'Preguntarle a Tidal ahora'}</button></div><div id="live">${liveHtml(t)}</div>`;
   view.innerHTML=h;
 }
-view.addEventListener('click',e=>{const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
+view.addEventListener('click',e=>{if(e.target.id==='liveBtn'){askLive(byI.get(cur));return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
 view.addEventListener('keydown',e=>{const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
 view.addEventListener('change',e=>{if(e.target.id==='hide'){hideDays=e.target.value;render()}});
 trailEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
