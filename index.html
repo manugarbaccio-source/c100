@@ -189,7 +189,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612082248';
+const APP_V='202612082253';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -522,7 +522,8 @@ let started=false;
 async function start(){if(started)return;started=true;show('loading');
   try{const r=await sb.storage.from('datos').download('data.json?v='+Date.now());if(r.error)throw r.error;const D=JSON.parse(await r.data.text());
     show('app');await init(D)}
-  catch(err){started=false;document.getElementById('loading').textContent='No se pudo cargar: '+(err.message||err)}}
+  catch(err){started=false;window.__cargaErr=1;const L=document.getElementById('loading');show('loading');L.innerHTML='No se pudo cargar: '+String(err&&err.message||err).replace(/[<>&]/g,'')+(err&&err.stack?'<br><small style="opacity:.6">'+String(err.stack).split('
+').slice(0,2).join(' · ').replace(/[<>&]/g,'')+'</small>':'')+'<br><br><button type="button" class="btn pri" onclick="location.reload()">Reintentar</button>'}}
 document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('lmail').value.trim(),msg=document.getElementById('lmsg');
   msg.textContent='Enviando…';const r=await sb.auth.signInWithOtp({email:m,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   msg.textContent=r.error?(/not allowed|signups/i.test(r.error.message)?'Ese mail no está habilitado.':/rate|seconds/i.test(r.error.message)?'Esperá un minuto antes de pedir otro link.':'Error: '+r.error.message):'Listo: revisá tu mail y tocá el link una sola vez (puede tardar un minuto; revisá spam).'});
@@ -537,7 +538,7 @@ if(llaveK){history.replaceState(null,'',location.pathname+'?entrar='+llaveK);con
 sb.auth.getSession().then(async({data})=>{if(data.session){start();return}
 if(llaveK){try{const[email,...r]=atob(llaveK.replace(/-/g,'+').replace(/_/g,'/')).split(':');const{error}=await sb.auth.signInWithPassword({email,password:r.join(':')});if(!error)return start();localStorage.removeItem('c100k');history.replaceState(null,'',location.pathname);document.getElementById('lmsg').textContent='Ese link personal ya no sirve. Pedile uno nuevo a Manu.'}catch(e){}show('login');return}
 if(linkErr||!/[#&?](access_token|code)=/.test(location.href))show('login')});
-setTimeout(()=>{if(!started&&!document.getElementById('loading').hidden)show('login')},8000);
+setTimeout(()=>{if(!started&&!window.__cargaErr&&!document.getElementById('loading').hidden)show('login')},8000);
 }
 </script>
 </body>
