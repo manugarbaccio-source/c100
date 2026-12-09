@@ -188,7 +188,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612082116';
+const APP_V='202612082136';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -518,7 +518,7 @@ sb.rpc('es_dr').then(r=>{if(r.data===true){document.getElementById('drLink').hid
 const show=id=>{for(const x of ['login','loading','app'])document.getElementById(x).hidden=x!==id};
 let started=false;
 async function start(){if(started)return;started=true;show('loading');
-  try{const r=await sb.storage.from('datos').download('data.json');if(r.error)throw r.error;const D=JSON.parse(await r.data.text());
+  try{const r=await sb.storage.from('datos').download('data.json?v='+Date.now());if(r.error)throw r.error;const D=JSON.parse(await r.data.text());
     show('app');await init(D)}
   catch(err){started=false;document.getElementById('loading').textContent='No se pudo cargar: '+(err.message||err)}}
 document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('lmail').value.trim(),msg=document.getElementById('lmsg');

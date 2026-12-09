@@ -377,7 +377,7 @@ document.getElementById('foot').textContent=`${FDS?'Catálogo Fin de Semana':'Ca
 render();renderProg();q.focus()}
 const show=id=>{for(const x of ['loading','app'])document.getElementById(x).hidden=x!==id};
 sb.auth.getSession().then(async({data})=>{if(!data.session){location.replace('./');return}
-  try{const r=await sb.storage.from('dr').download(CFG.file);if(r.error)throw r.error;const buf=new Uint8Array(await r.data.arrayBuffer());const txt=buf[0]===0x1f&&buf[1]===0x8b?await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(buf);const D=JSON.parse(txt);show('app');await init(D)}
+  try{const r=await sb.storage.from('dr').download(CFG.file+'?v='+Date.now());if(r.error)throw r.error;const buf=new Uint8Array(await r.data.arrayBuffer());const txt=buf[0]===0x1f&&buf[1]===0x8b?await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(buf);const D=JSON.parse(txt);show('app');await init(D)}
   catch(err){document.getElementById('loading').textContent='Esta parte es privada. ('+(err.message||err)+')'}});
 }
 </script>
