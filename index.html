@@ -41,6 +41,7 @@ button,input,select{font:inherit;color:inherit}
 .btn:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 main{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 60px}
 .search{position:relative}
+.decs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:14px}.decs>span{color:var(--mute);margin-right:2px}.decs label{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--bg2);user-select:none}.decs label.on{background:var(--acc);border-color:var(--acc);color:#fff}.decs label small{opacity:.6;font-size:11px}.decs input{margin:0;accent-color:var(--acc)}.decs button{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:none;color:inherit;cursor:pointer;font-size:13px}
 .search input{width:100%;font-size:20px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--bg2)}
 .drop{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;z-index:5;box-shadow:0 12px 30px #0008}
 .drop button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 16px;cursor:pointer}
@@ -163,6 +164,7 @@ body.playing .toast{bottom:130px}
     <input id="q" type="search" autocomplete="off" placeholder="Tema, artista, estilo (house) o BPM (105 bpm) y Enter" aria-label="Buscar tema o artista">
     <div class="drop" id="drop" hidden role="listbox"></div>
   </div>
+  <div class="decs" id="decs" role="group" aria-label="Filtrar por década"></div>
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
   <div class="tabs" role="tablist"><button class="tab" role="tab" id="tabS" aria-selected="true" type="button">Sugerencias</button><button class="tab" role="tab" id="tabP" aria-selected="false" type="button">Programación<small id="progSum"></small></button><span class="save" id="saveMsg" aria-live="polite"></span></div>
   <div id="sugPane">
@@ -189,7 +191,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612082253';
+const APP_V='202612091925';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -259,13 +261,13 @@ const byNear=l=>l.slice().sort((a,b)=>Math.abs(dist(a))-Math.abs(dist(b))||dist(
 /* ---------- buscador ---------- */
 const q=document.getElementById('q'),drop=document.getElementById('drop');
 let hits=[],hi=0;
-function find(s){return search(s).r.slice(0,8)}
+function find(s){return String(s||'').trim()?search(s).r.slice(0,8):[]}
 function showDrop(){if(!hits.length){drop.hidden=true;return}
   drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${esc(t.c)}</small></button>`).join('');drop.hidden=false}
 q.addEventListener('input',()=>{hits=find(q.value);hi=0;showDrop()});
 q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showDrop();e.preventDefault()}
   else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showDrop();e.preventDefault()}
-  else if(e.key==='Enter'){const R=search(q.value);if(R.bpm!=null||R.tags.length){showList(R);return}if(!hits.length)hits=find(q.value);if(hits.length){pick(hits[hi].i,true)}else{view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo. Probá con menos palabras o solo el artista.</p>`}}
+  else if(e.key==='Enter'){const R=search(q.value);if(R.bpm!=null||R.tags.length||(decSel.size&&!R.w.length)){showList(R);return}if(!hits.length)hits=find(q.value);if(hits.length){pick(hits[hi].i,true)}else{view.innerHTML=`<p class="empty">No encontré "${esc(q.value)}" en el catálogo. Probá con menos palabras o solo el artista.</p>`}}
   else if(e.key==='Escape'){drop.hidden=true}});
 drop.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i,true)});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))drop.hidden=true});
@@ -273,26 +275,45 @@ document.addEventListener('click',e=>{if(!e.target.closest('.search'))drop.hidde
 
 const tagOf=t=>{const y=String(t.y||'');const d=/^(19|20)\d\d$/.test(y)?y.slice(2,3)+'0s '+y.slice(0,3)+'0s':'';return key([t.e,t.c,t.dec||'',d,t.tipo||'',t.asp?'aspen':''].join(' '))};
 for(const t of T)t.tg=tagOf(t);
+const dd=d=>(+d>=5?'19':'20')+d+'0';
+const decOf=t=>{let m=/^(?:19|20)?(\d)0s$/.exec(String(t.dec||''));if(m)return dd(m[1]);m=/^[A-Z](\d)/.exec(String(t.c||''));if(m)return dd(m[1]);const y=String(t.y||'');return /^(19|20)\d\d$/.test(y)?y.slice(0,3)+'0':''};
+for(const t of T)t.dc=decOf(t);
+const decLbl=d=>d<'2000'?d.slice(2)+'s':d+'s';
+const DECS=[...new Set(T.map(t=>t.dc).filter(Boolean))].sort();
+const decKey='c100dec'+location.pathname;
+let decSel=new Set();try{decSel=new Set(JSON.parse(localStorage.getItem(decKey)||'[]').filter(d=>DECS.includes(d)))}catch(e){}
+const decOk=t=>!decSel.size||decSel.has(t.dc);
+const decTxt=()=>decSel.size?' · '+[...decSel].sort().map(decLbl).join(', '):'';
+let lastQ=null;
+const decsEl=document.getElementById('decs');
+function drawDecs(){decsEl.innerHTML='<span>Década:</span>'+DECS.map(d=>`<label class="${decSel.has(d)?'on':''}"><input type="checkbox" value="${d}" ${decSel.has(d)?'checked':''}>${decLbl(d)} <small>${T.filter(t=>t.dc===d).length}</small></label>`).join('')+(decSel.size?'<button type="button" id="decAll">Todas</button>':'')}
+drawDecs();
+function decChanged(){localStorage.setItem(decKey,JSON.stringify([...decSel]));drawDecs();
+  if(q.value.trim()){hits=find(q.value);hi=0;showDrop()}
+  if(lastQ!=null)showList(search(lastQ));else if(cur!=null)render();else if(decSel.size)showList(search(''));else render()}
+decsEl.addEventListener('change',e=>{const c=e.target.closest('input');if(!c)return;if(c.checked)decSel.add(c.value);else decSel.delete(c.value);decChanged()});
+decsEl.addEventListener('click',e=>{if(e.target.id==='decAll'){decSel.clear();decChanged()}});
+
 const tagWord=w=>{let a=0,b=0;for(const t of T){if(t.tg.includes(w))a++;if(t.s.includes(w))b++}return a>b};
 function parseQ(raw){let s=String(raw||''),bpm=null;const m=s.match(/(\d{2,3})\s*bpm|bpm\s*(\d{2,3})/i);
   if(m){bpm=+(m[1]||m[2]);s=s.replace(m[0],' ')}else if(/^\s*\d{2,3}\s*$/.test(s)&&+s>=60&&+s<=220){bpm=+s;s=''}
   const w=key(s).split(/\s+/).filter(Boolean);return{bpm,w,tags:w.filter(tagWord)}}
-function search(raw){const P=parseQ(raw);if(!P.w.length&&P.bpm==null)return{...P,r:[]};
-  let r=T.filter(t=>P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));
+function search(raw){const P=parseQ(raw);if(!P.w.length&&P.bpm==null&&!decSel.size)return{...P,r:[]};
+  let r=T.filter(t=>decOk(t)&&P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));
   if(P.bpm!=null)r=r.filter(t=>t.b&&Math.abs(t.b-P.bpm)<=5);
   const s=P.w.join(' ');
   r.sort((a,b)=>(P.bpm!=null?Math.abs(a.b-P.bpm)-Math.abs(b.b-P.bpm):0)||(b.s.startsWith(s)-a.s.startsWith(s))||((b.co.length>0)-(a.co.length>0))||a.s.localeCompare(b.s));
   return{...P,r}}
-function showList(R){cur=null;trail=[];drop.hidden=true;
-  const what=[R.bpm!=null?`${R.bpm-5} a ${R.bpm+5} BPM`:'',R.w.length?`"${R.w.join(' ')}"`:''].filter(Boolean).join(' · ');
+function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;trail=[];drop.hidden=true;lastQ=[R.bpm!=null?R.bpm+' bpm':'',R.w.join(' ')].join(' ');
+  const what=[R.bpm!=null?`${R.bpm-5} a ${R.bpm+5} BPM`:'',R.w.length?`"${R.w.join(' ')}"`:'',decSel.size?decTxt().slice(3):''].filter(Boolean).join(' · ');
   const ref={b:R.bpm};
-  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>200?'<span class="hint">Muestro los primeros 200; sumá otra palabra para achicar.</span>':''}</div>`+
-    (R.r.length?`<div class="list">${R.r.slice(0,200).map(m=>rowHtml(m,ref,false,`<span class="lvl l0">${esc(m.c)}</span>`)).join('')}</div>`:`<p class="empty">No hay temas con eso. Probá con otro BPM o estilo.</p>`);
-  trailEl.innerHTML='';window.scrollTo({top:0,behavior:'smooth'})}
+  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>lim?`<span class="hint">Muestro ${lim} de ${R.r.length}.</span>`:''}</div>`+
+    (R.r.length?`<div class="list">${R.r.slice(0,lim).map(m=>rowHtml(m,ref,false,`<span class="lvl l0">${esc(m.c)}</span>`)).join('')}</div>${R.r.length>lim?`<p style="text-align:center;margin:14px 0"><button type="button" class="btn" id="masList">Ver ${Math.min(200,R.r.length-lim)} más (quedan ${R.r.length-lim})</button> <button type="button" class="btn" id="todoList">Ver todos</button></p>`:''}`:`<p class="empty">No hay temas con eso. Probá con otro BPM o estilo.</p>`);
+  trailEl.innerHTML='';if(keepY==null)window.scrollTo({top:0,behavior:'smooth'});else window.scrollTo(0,keepY);const mb=document.getElementById('masList'),tb=document.getElementById('todoList');if(mb)mb.onclick=()=>showList(R,lim+200);if(tb)tb.onclick=()=>showList(R,R.r.length)}
 /* ---------- vista del tema ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');
 let cur=null,trail=[],hideDays='';
-function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];
+function pick(i,fresh){cur=i;lastQ=null;drop.hidden=true;q.value='';hits=[];
   if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}
   render();window.scrollTo({top:0,behavior:'smooth'})}
 function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class="never">No salió</span>`;
@@ -328,8 +349,9 @@ function render(){
   let rows=t.co.map(([j,lv],rank)=>{const m=byI.get(j),pl=playsBy.get(j)||[];
     const recent=pl.some(p=>Math.abs(dist(p))<=win);return{m,lv,rank,recent}});
   if(hideDays!=='')rows=rows.filter(r=>!r.recent);
+  rows=rows.filter(r=>decOk(r.m));
   rows.sort((a,b)=>(a.recent-b.recent)||(b.lv-a.lv)||(a.rank-b.rank));
-  h+=`<div class="bar"><h3>Pueden ir después (${rows.length})</h3><label>Mostrar
+  h+=`<div class="bar"><h3>Pueden ir después (${rows.length})${esc(decTxt())}</h3><label>Mostrar
    <select id="hide"><option value=""${hideDays===''?' selected':''}>todos (los que salieron a 2 programas o menos van al final)</option><option value="0"${hideDays==='0'?' selected':''}>ocultar los que ya están en este programa</option><option value="2"${hideDays==='2'?' selected':''}>ocultar los de 2 programas antes o después</option><option value="4"${hideDays==='4'?' selected':''}>ocultar los de 4 programas antes o después</option></select></label></div>
   <div class="list">${rows.map(r=>rowHtml(r.m,t,r.recent,`<span class="lvl l${r.lv}">${['Parecido','Bien','Muy bien'][r.lv]}</span>`)).join('')||'<p class="empty" style="padding:16px">Todas las sugeridas salieron en ese período.</p>'}</div>`;
   if(t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></div>`).join('')}</div>`;
