@@ -119,8 +119,9 @@ body.playing main{padding-bottom:140px}
 .psum b{font-size:18px}.psum .ok{color:var(--ok)}.psum .over{color:var(--acc)}
 .blk{margin-top:14px;color:var(--warn);font-family:Archivo,Inter,sans-serif;font-size:18px;display:flex;justify-content:space-between;align-items:baseline}
 .blk small{color:var(--mute);font-family:Inter,sans-serif;font-size:13px}
-.prow{display:grid;grid-template-columns:84px minmax(0,1fr) 56px 54px 118px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.prow{display:grid;grid-template-columns:84px minmax(0,1fr) 56px 54px 158px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
 .artw{display:block;font-size:12px;color:var(--warn,#e0a800)}
+.pact button.on{background:var(--acc);border-color:var(--acc);color:#fff}.finh{padding:4px 12px 6px 108px;font-size:12px;color:var(--acc);border-bottom:1px solid var(--line);background:var(--bg)}
 .prow .pn{display:inline-block;min-width:26px;margin-right:4px;color:var(--mute);font-weight:500;font-size:13px}
 .prow.over{opacity:.6}.prow .ph{font-variant-numeric:tabular-nums;font-weight:600}
 .prow .tx{cursor:pointer}.prow .tx small{display:block;color:var(--mute);font-size:13px}
@@ -205,13 +206,13 @@ const hist=new Map();
 for(const t of T){const l=[];for(const [f,h,dr] of (t.em||[])){const ts=+new Date(2000+ +f.slice(0,2),+f.slice(2,4)-1,+f.slice(4,6),+h.slice(0,2),+h.slice(2,4));
   l.push({ts,dr:!!dr,sab:satOf(ts),prog:progOf(ts),src:'aire'})}hist.set(t.i,l)}
 let arm=new Map();
-async function loadTab(tb){const m=new Map();for(let from=0;;from+=1000){const r=await sb.from(tb).select('programa,pos,tema_i,artista,tema,dur').order('programa').order('pos').range(from,from+999);
-  if(r.error)throw r.error;for(const x of r.data)(m.get(x.programa)||m.set(x.programa,[]).get(x.programa)).push({i:x.tema_i,a:x.artista,t:x.tema,d:x.dur});if(r.data.length<1000)break}return m}
+async function loadTab(tb){const m=new Map();for(let from=0;;from+=1000){const r=await sb.from(tb).select('programa,pos,tema_i,artista,tema,dur,fin').order('programa').order('pos').range(from,from+999);
+  if(r.error)throw r.error;for(const x of r.data)(m.get(x.programa)||m.set(x.programa,[]).get(x.programa)).push({i:x.tema_i,a:x.artista,t:x.tema,d:x.dur,f:!!x.fin});if(r.data.length<1000)break}return m}
 async function loadArm(){arm=await loadTab(CFG.table);try{otherArm=await loadTab(CFG.other)}catch(e){otherArm=new Map()}}
 let otherArm=new Map();
 await loadArm();
 const endOf=day=>FDS?18*3600:new Date(day).getDay()===6?25*3600:24*3600;
-const hourly=(s0,items)=>{let s=s0,hs=s0;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);if(s-hs>=3600){hs+=3600*Math.floor((s-hs)/3600);s=hs}return r})};
+const hourly=(s0,items)=>{let s=s0,hs=s0;return items.map(x=>{const r={...x,start:s};s+=(x.d||DEFDUR);if(x.f||s-hs>=3600){hs+=3600*Math.max(1,Math.floor((s-hs)/3600));s=hs}return r})};
 function sched(items,day=target){return hourly(startOf(day),items)}
 let playsBy=new Map();
 function index(){playsBy=new Map();for(const [i,l] of hist)playsBy.set(i,l.slice());
@@ -342,7 +343,7 @@ function artDup(i,skip=-1){const m=byI.get(i);if(!m||!m.a)return '';const sc=sch
 const pend=new Set();let saveT=null;const saveEl=document.getElementById('saveMsg');
 function setSave(m,err){saveEl.textContent=m;saveEl.classList.toggle('err',!!err)}
 function changed(){pend.add(pday());index();render();renderProg();setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,700)}
-async function flush(){for(const p of [...pend]){const items=(arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d}));
+async function flush(){for(const p of [...pend]){const items=(arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d,f:!!x.f}));
   const r=await sb.rpc(CFG.rpc,{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message,true);return}pend.delete(p)}setSave('Guardado ✓')}
 function addItem(i){const m=byI.get(i);if(!m)return;const r=rules(i),ad=artDup(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});arm.set(pday(),it);
   const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':ad?' (ojo: artista repetido ese día)':''}`);changed()}
@@ -360,13 +361,14 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
     h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph"><span class="pn">${++nb}</span>${hm(x.start)}</span>
       <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
-      <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>`});
+      <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-fin="${k}" class="${x.f?'on':''}" title="${x.f?'Hora terminada acá (tocá para deshacer)':'Terminar la hora con este tema'}" aria-label="Terminar la hora con este tema">⏭</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>${x.f?'<div class="finh">Hora terminada a mano</div>':''}`});
   h+='</div>';const last=it[n-1];
   h+=`<p style="margin-top:16px"><button type="button" class="btn pri" data-go="${last.i??''}">Seguir desde el último tema (${esc(last.t)})</button></p>`;
   progPane.innerHTML=h.replace('<div class="plist"></div>','')}
 progPane.addEventListener('click',async e=>{const t=e.target;
   const pb=t.closest('[data-play]');if(pb){play(pb.dataset.play);return}
   const mv=t.closest('[data-mv]');if(mv){const k=+mv.dataset.mv,j=k+(+mv.dataset.dir),it=curItems().slice();if(j<0||j>=it.length)return;[it[k],it[j]]=[it[j],it[k]];arm.set(pday(),it);changed();return}
+  const fin=t.closest('[data-fin]');if(fin){const it=curItems().map(x=>({...x}));const x=it[+fin.dataset.fin];x.f=!x.f;arm.set(pday(),it);toast(x.f?'Hora terminada después de '+x.t:'Listo, la hora sigue');changed();return}
   const rm=t.closest('[data-rm]');if(rm){const it=curItems().slice();const [x]=it.splice(+rm.dataset.rm,1);arm.set(pday(),it);toast('Quitado: '+x.t);changed();return}
   const go=t.closest('[data-go]');if(go&&go.dataset.go!==''){showTab(false);pick(+go.dataset.go,true);return}
   if(t.id==='pcopy'){const txt=sched(curItems()).map(x=>`${hm(x.start)}  ${x.a} - ${x.t}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Programación copiada ✓')}catch(err){toast('No se pudo copiar')}}});
