@@ -120,6 +120,7 @@ body.playing main{padding-bottom:140px}
 .blk{margin-top:14px;color:var(--warn);font-family:Archivo,Inter,sans-serif;font-size:18px;display:flex;justify-content:space-between;align-items:baseline}
 .blk small{color:var(--mute);font-family:Inter,sans-serif;font-size:13px}
 .prow{display:grid;grid-template-columns:84px minmax(0,1fr) 56px 54px 118px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.artw{display:block;font-size:12px;color:var(--warn,#e0a800)}
 .prow .pn{display:inline-block;min-width:26px;margin-right:4px;color:var(--mute);font-weight:500;font-size:13px}
 .prow.over{opacity:.6}.prow .ph{font-variant-numeric:tabular-nums;font-weight:600}
 .prow .tx{cursor:pointer}.prow .tx small{display:block;color:var(--mute);font-size:13px}
@@ -187,7 +188,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612082059';
+const APP_V='202612082116';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -295,9 +296,9 @@ function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];
   render();window.scrollTo({top:0,behavior:'smooth'})}
 function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class="never">No salió</span>`;
   const p=byNear(l)[0],d=dist(p);return `<span class="${Math.abs(d)<=2?'recent':''}">${esc(fmtPlay(p))}</span><small>${rel(d)} · ${hd(p)}${l.length>1?` · ${l.length} veces`:''}</small>`}
-function rowHtml(m,t,old,badge){const d=(m.b&&t.b)?m.b-t.b:null;
+function rowHtml(m,t,old,badge){const d=(m.b&&t.b)?m.b-t.b:null,ad=artDup(m.i);
   return `<div class="row ${old?'old':''}" tabindex="0" role="button" data-i="${m.i}">${badge}
-    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} a la programación y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small></span></span>
+    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} a la programación y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}</small>${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span>
     <span class="when">${airedTxt(m.i)}</span></div>`}
 /* ---------- Tidal en vivo ---------- */
@@ -359,14 +360,20 @@ function showTab(p){tabS.setAttribute('aria-selected',!p);tabP.setAttribute('ari
 tabS.addEventListener('click',()=>showTab(false));tabP.addEventListener('click',()=>showTab(true));
 const pday=()=>ymd(new Date(target));
 const curItems=()=>store.arm.get(pday())||[];
+const artKs=a=>key(a).split(/\b(?:feat|ft|featuring|con|and|with|vs)\b/).map(x=>x.trim()).filter(x=>x.length>1);
+const sameArt=(a,b)=>{const B=artKs(b);return artKs(a).some(x=>B.includes(x))};
+function artDup(i,skip=-1){const m=byI.get(i);if(!m||!m.a)return '';const sc=sched(curItems());
+  const hit=sc.filter((x,j)=>j!==skip&&x.i!==i&&sameArt(m.a,x.a));let out=hit.length?`${m.a} ya está ese día: ${hit.map(x=>hm(x.start)+' '+x.t).join(', ')}`:'';
+  
+  return out}
 const pend=new Set();let saveT=null;const saveEl=document.getElementById('saveMsg');
 function setSave(m,err){saveEl.textContent=m;saveEl.classList.toggle('err',!!err)}
 function changed(){pend.add(pday());index();render();renderProg();setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,700)}
 async function flush(){for(const p of [...pend]){const items=(store.arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d}));
     const r=await sb.rpc('guardar_armado',{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message+'. Tocá Actualizar o probá de nuevo.',true);return}pend.delete(p)}
   setSave('Guardado ✓');huellaOk()}
-function addItem(i){const m=byI.get(i);if(!m)return;const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});store.arm.set(pday(),it);
-  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}`);changed()}
+function addItem(i){const m=byI.get(i);if(!m)return;const ad=artDup(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});store.arm.set(pday(),it);
+  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${ad?' (ojo: artista repetido ese día)':''}`);changed()}
 function renderProg(){const it=sched(curItems()),n=it.length;
   const total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
   document.getElementById('progSum').textContent=n?` · ${n} temas · ${falta>=0?'faltan '+fdur(falta):'sobran '+fdur(-falta)}`:'';
@@ -380,7 +387,7 @@ function renderProg(){const it=sched(curItems()),n=it.length;
     if(b!==blk){blk=b;nb=0;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
     const m=byI.get(x.i);
     h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph"><span class="pn">${++nb}</span>${hm(x.start)}</span>
-      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></span>
+      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${x.i!=null&&artDup(x.i,k)?`<span class="artw">Ojo: ${esc(artDup(x.i,k))}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
       <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>`});
   h+='</div>';const last=it[n-1];

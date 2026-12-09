@@ -120,6 +120,7 @@ body.playing main{padding-bottom:140px}
 .blk{margin-top:14px;color:var(--warn);font-family:Archivo,Inter,sans-serif;font-size:18px;display:flex;justify-content:space-between;align-items:baseline}
 .blk small{color:var(--mute);font-family:Inter,sans-serif;font-size:13px}
 .prow{display:grid;grid-template-columns:84px minmax(0,1fr) 56px 54px 118px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
+.artw{display:block;font-size:12px;color:var(--warn,#e0a800)}
 .prow .pn{display:inline-block;min-width:26px;margin-right:4px;color:var(--mute);font-weight:500;font-size:13px}
 .prow.over{opacity:.6}.prow .ph{font-variant-numeric:tabular-nums;font-weight:600}
 .prow .tx{cursor:pointer}.prow .tx small{display:block;color:var(--mute);font-size:13px}
@@ -289,11 +290,11 @@ const view=document.getElementById('view'),trailEl=document.getElementById('trai
 function pick(i,fresh){cur=i;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
 function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
   return `<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
-function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i);
+function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),ad=artDup(m.i);
   const j=co?[co[3]?`Salieron juntos ${co[3]} ${co[3]>1?'veces':'vez'}`:'',co[2]?`en tus DR ${co[2]}`:'',co[4]?`en Aspen ${co[4]}`:''].filter(Boolean).join(' · '):'';
   const ex=r.length?null:excep(m.i);
   return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`}
-    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
+    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span><span class="when">${whenHtml(m.i)}</span></div>`}
 function render(){
   trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join(''):'';
@@ -301,7 +302,7 @@ function render(){
   const t=byI.get(cur),l=(playsBy.get(cur)||[]).filter(p=>p.dr),r=rules(cur);
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
   <div class="tags">${t.asp?`<span class="tag asp">Sugerencia Aspen · ${t.n} salidas de finde en Aspen</span>`:''}<span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.dec?`<span class="tag">${esc(t.dec)}</span>`:''}${t.voz?`<span class="tag">Voz ${esc(t.voz)}</span>`:''}${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${t.d?`<span class="tag">${fdur(t.d)}</span>`:''}</div>
-  ${r.length?`<div class="warnbox">Para el ${esc(dm(new Date(target)))} no va: ${esc(r.join(' · '))}.</div>`:excep(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Excepción: salió hace 2 findes (${esc(fmt(excep(t.i)))}). Va solo si vos lo elegís.</div>`:''}${t.tipo?`<span class="tag" style="display:inline-block;margin-top:10px">${t.tipo==='Nueva'?'Nueva (últimos 4 años): puede salir de un día al otro':'Retro: no repite por 2 findes'}</span>`:''}
+  ${r.length?`<div class="warnbox">Para el ${esc(dm(new Date(target)))} no va: ${esc(r.join(' · '))}.</div>`:excep(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Excepción: salió hace 2 findes (${esc(fmt(excep(t.i)))}). Va solo si vos lo elegís.</div>`:''}${artDup(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Ojo: ${esc(artDup(t.i))}.</div>`:''}${t.tipo?`<span class="tag" style="display:inline-block;margin-top:10px">${t.tipo==='Nueva'?'Nueva (últimos 4 años): puede salir de un día al otro':'Retro: no repite por 2 findes'}</span>`:''}
   <div class="listen"><button type="button" class="btn pri" data-add="${t.i}">+ Agregar a la programación</button>${t.tid?`<button type="button" class="btn" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en Tidal</a>`:''}</div>
   <div class="aired">${FDS?(()=>{const lf=(playsBy.get(t.i)||[]).filter(p=>!p.dr);return lf.length?`En Fin de Semana: <b>${t.n} veces</b>. Últimas: ${lf.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en Fin de Semana.</span>'})():t.asp?(l.length?`En DR de La 100 salió: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No está en el catálogo DR: salió en Aspen los findes.</span>'):l.length?`En Disco Retro: <b>${t.n} veces</b> en las planillas. Últimas al aire: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en DR.</span>'}</div></section>`;
   let rows=t.co.map((co,rank)=>{const m=byI.get(co[0]);return m&&{m,lv:co[1],co,rank,bad:rules(co[0]).length>0}}).filter(Boolean);
@@ -333,13 +334,19 @@ function toast(m){toastEl.textContent=m;toastEl.hidden=false;clearTimeout(toastT
 function showTab(p){tabS.setAttribute('aria-selected',!p);tabP.setAttribute('aria-selected',!!p);sugPane.hidden=!!p;progPane.hidden=!p;if(p)renderProg()}
 tabS.addEventListener('click',()=>showTab(false));tabP.addEventListener('click',()=>showTab(true));
 const pday=()=>ymd(new Date(target)),curItems=()=>arm.get(pday())||[];
+const artKs=a=>key(a).split(/\b(?:feat|ft|featuring|con|and|with|vs)\b/).map(x=>x.trim()).filter(x=>x.length>1);
+const sameArt=(a,b)=>{const B=artKs(b);return artKs(a).some(x=>B.includes(x))};
+function artDup(i,skip=-1){const m=byI.get(i);if(!m||!m.a)return '';const sc=sched(curItems());
+  const hit=sc.filter((x,j)=>j!==skip&&x.i!==i&&sameArt(m.a,x.a));let out=hit.length?`${m.a} ya está ese día: ${hit.map(x=>hm(x.start)+' '+x.t).join(', ')}`:'';
+  const oi=(otherArm.get(pday())||[]).filter(x=>x.i!==i&&sameArt(m.a,x.a));if(oi.length)out+=(out?' · ':`${m.a} ya está ese día`)+` en ${FDS?'Disco Retro':'Fin de Semana'}: ${oi.map(x=>x.t).join(', ')}`;
+  return out}
 const pend=new Set();let saveT=null;const saveEl=document.getElementById('saveMsg');
 function setSave(m,err){saveEl.textContent=m;saveEl.classList.toggle('err',!!err)}
 function changed(){pend.add(pday());index();render();renderProg();setSave('Guardando…');clearTimeout(saveT);saveT=setTimeout(flush,700)}
 async function flush(){for(const p of [...pend]){const items=(arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d}));
   const r=await sb.rpc(CFG.rpc,{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message,true);return}pend.delete(p)}setSave('Guardado ✓')}
-function addItem(i){const m=byI.get(i);if(!m)return;const r=rules(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});arm.set(pday(),it);
-  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':''}`);changed()}
+function addItem(i){const m=byI.get(i);if(!m)return;const r=rules(i),ad=artDup(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});arm.set(pday(),it);
+  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':ad?' (ojo: artista repetido ese día)':''}`);changed()}
 function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
   const START=startOf(target),total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
   document.getElementById('progSum').textContent=n?` · ${n} temas · ${falta>=0?'faltan '+fdur(falta):'sobran '+fdur(-falta)}`:'';
@@ -350,9 +357,9 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
   let blk=null,nb=0;h+='<div class="plist">';
   it.forEach((x,k)=>{const b=Math.floor(x.start/3600);
     if(b!==blk){blk=b;nb=0;const inb=it.filter(y=>Math.floor(y.start/3600)===b);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(inb.reduce((a,y)=>a+(y.d||DEFDUR),0)/60)} min</small></div><div class="plist">`}
-    const m=byI.get(x.i),r=x.i!=null?rules(x.i).filter(s=>s!=='ya está en este programa'):[];
+    const m=byI.get(x.i),r=x.i!=null?rules(x.i).filter(s=>s!=='ya está en este programa'):[],ad=x.i!=null?artDup(x.i,k):'';
     h+=`<div class="prow ${x.start>=END?'over':''}"><span class="ph"><span class="pn">${++nb}</span>${hm(x.start)}</span>
-      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}</span></span>
+      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
       <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>`});
   h+='</div>';const last=it[n-1];
