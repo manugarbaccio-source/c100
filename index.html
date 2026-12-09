@@ -147,7 +147,7 @@ body.playing .toast{bottom:130px}
 <section id="login" class="login" hidden>
   <h1><img src="club100.png" alt="Club 100" width="280" height="158" style="display:block;max-width:100%;height:auto;margin:0 auto 6px"></h1>
   <p>Ingresá tu mail y te mandamos un link para entrar. Solo pueden entrar los mails habilitados.</p>
-  <form id="lf"><input id="lmail" type="email" required autocomplete="email" placeholder="tu@mail.com" aria-label="Mail"><button class="btn pri" type="submit">Mandarme el link</button></form>
+  <form id="lf"><input id="lmail" type="text" inputmode="email" autocapitalize="off" autocorrect="off" required autocomplete="email" placeholder="tu@mail.com o tu link personal" aria-label="Mail o link personal"><button class="btn pri" type="submit">Mandarme el link</button></form>
   <p id="lmsg" class="lmsg" aria-live="polite"></p>
 </section>
 <div id="loading" class="loading">Cargando…</div>
@@ -522,9 +522,10 @@ let started=false;
 async function start(){if(started)return;started=true;show('loading');
   try{const r=await sb.storage.from('datos').download('data.json?v='+Date.now());if(r.error)throw r.error;const D=JSON.parse(await r.data.text());
     show('app');await init(D)}
-  catch(err){started=false;window.__cargaErr=1;const L=document.getElementById('loading');show('loading');L.innerHTML='No se pudo cargar: '+String(err&&err.message||err).replace(/[<>&]/g,'')+(err&&err.stack?'<br><small style="opacity:.6">'+String(err.stack).split('
-').slice(0,2).join(' · ').replace(/[<>&]/g,'')+'</small>':'')+'<br><br><button type="button" class="btn pri" onclick="location.reload()">Reintentar</button>'}}
+  catch(err){started=false;window.__cargaErr=1;const L=document.getElementById('loading');show('loading');L.innerHTML='No se pudo cargar: '+String(err&&err.message||err).replace(/[<>&]/g,'')+(err&&err.stack?'<br><small style="opacity:.6">'+String(err.stack).split(String.fromCharCode(10)).slice(0,2).join(' · ').replace(/[<>&]/g,'')+'</small>':'')+'<br><br><button type="button" class="btn pri" onclick="location.reload()">Reintentar</button>'}}
 document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const m=document.getElementById('lmail').value.trim(),msg=document.getElementById('lmsg');
+  const pk=/entrar=([A-Za-z0-9_-]+)/.exec(m);if(pk){localStorage.setItem('c100k',pk[1]);location.replace(location.pathname+'?entrar='+pk[1]);return}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){msg.textContent='Escribí tu mail o pegá tu link personal.';return}
   msg.textContent='Enviando…';const r=await sb.auth.signInWithOtp({email:m,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   msg.textContent=r.error?(/not allowed|signups/i.test(r.error.message)?'Ese mail no está habilitado.':/rate|seconds/i.test(r.error.message)?'Esperá un minuto antes de pedir otro link.':'Error: '+r.error.message):'Listo: revisá tu mail y tocá el link una sola vez (puede tardar un minuto; revisá spam).'});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
