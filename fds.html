@@ -315,7 +315,7 @@ function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca e
 function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),ad=artDup(m.i);
   const j=co?[co[3]?`Salieron juntos ${co[3]} ${co[3]>1?'veces':'vez'}`:'',co[2]?`en tus DR ${co[2]}`:'',co[4]?`en Aspen ${co[4]}`:''].filter(Boolean).join(' · '):'';
   const ex=r.length?null:excep(m.i);
-  return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`}
+  return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||(co&&co[5]?`<span class="lvl l1">Juntos</span>`:`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`)}
     <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span><span class="when">${whenHtml(m.i)}</span></div>`}
 function render(){
@@ -330,7 +330,7 @@ function render(){
   let rows=t.co.map((co,rank)=>{const m=byI.get(co[0]);return m&&{m,lv:co[1],co,rank,bad:rules(co[0]).length>0}}).filter(Boolean);
   if(hideBad)rows=rows.filter(x=>!x.bad);
   rows=rows.filter(x=>decOk(x.m));
-  rows.sort((a,b)=>(a.bad-b.bad)||(b.lv-a.lv)||((b.co[3]>0)-(a.co[3]>0))||(a.rank-b.rank));
+  rows.sort((a,b)=>(a.bad-b.bad)||(b.lv-a.lv)||((b.co[3]>0)-(a.co[3]>0))||((a.co[5]||0)-(b.co[5]||0))||((b.co[2]||0)-(a.co[2]||0))||(a.rank-b.rank));
   const asr=(t.as||[]).map(([j,c])=>({m:byI.get(j),c})).filter(x=>x.m&&decOk(x.m));
   h+=`<div class="bar"><h3>${t.asp?'Del catálogo DR, salieron pegados en Aspen':'Pueden ir después'} (${rows.length})${esc(decTxt())}</h3><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>
   <div class="list">${rows.map(x=>rowHtml(x.m,t,x.lv,x.co)).join('')||'<p class="empty" style="padding:16px">Ninguna sugerida cumple las reglas este finde.</p>'}</div>`;
