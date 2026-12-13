@@ -106,7 +106,8 @@ dialog::backdrop{background:#000a}
 .listen a{color:var(--mute);font-size:14px}
 .fuera div{display:flex;align-items:center}
 .player{position:fixed;left:0;right:0;bottom:0;background:#0e1220;border-top:1px solid var(--line);padding:8px max(4vw,14px);display:flex;gap:10px;align-items:center;z-index:20}
-.player[hidden]{display:none}
+.player.cerrado{transform:translateY(160%);pointer-events:none}
+.phint{font-size:12px;color:var(--mute);max-width:110px;line-height:1.2}
 .player iframe{flex:1;height:96px;border:0;border-radius:10px;background:var(--bg2)}
 .player button{background:none;border:1px solid var(--line);border-radius:10px;color:var(--ink);min-width:44px;min-height:44px;cursor:pointer}
 body.playing main{padding-bottom:140px}
@@ -141,7 +142,7 @@ body.playing .toast{bottom:130px}
 .row .bpm{grid-area:bpm;align-self:start;font-size:15px}
 .row .lvl{grid-area:lvl;align-self:center;font-size:12px}
 .row .when{grid-area:when;text-align:left;font-size:13px;color:var(--mute);align-self:center}
-.player{padding:6px 10px}.player iframe{height:84px}
+.player{padding:6px 10px}.player iframe{height:96px}
 .top h1{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -181,7 +182,7 @@ body.playing .toast{bottom:130px}
   <p class="note" id="foot"></p>
 </main>
 <div class="toast" id="toast" hidden aria-live="polite"></div>
-<div class="player" id="player" hidden><iframe id="pframe" title="Reproductor de Tidal" allow="encrypted-media; autoplay" src="about:blank"></iframe><button type="button" id="pclose" aria-label="Cerrar reproductor">✕</button></div>
+<div class="player cerrado" id="player" aria-hidden="true"><iframe id="pframe" title="Reproductor de Tidal" allow="encrypted-media; autoplay" src="about:blank" tabindex="-1"></iframe><span class="phint" id="phint" hidden>Si no arranca, tocá ▶ dentro del reproductor</span><button type="button" id="pclose" aria-label="Cerrar reproductor">✕</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -330,7 +331,7 @@ function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;tr
   trailEl.innerHTML='';if(keepY==null)window.scrollTo({top:0,behavior:'smooth'});else window.scrollTo(0,keepY);const mb=document.getElementById('masList'),tb=document.getElementById('todoList');if(mb)mb.onclick=()=>showList(R,lim+200);if(tb)tb.onclick=()=>showList(R,R.r.length)}
 /* ---------- ficha ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=false;
-function pick(i,fresh){cur=i;lastQ=null;oeLim=20;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
+function pick(i,fresh){cur=i;{const z=byI.get(i);if(z&&z.tid)setTimeout(()=>precargar(z.tid),0)}lastQ=null;oeLim=20;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
 function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
   return `<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
 function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),ad=artDup(m.i);
@@ -359,16 +360,24 @@ function render(){
   h+=oeHtml(t,new Set(t.co.map(c=>c[0])),(m,b)=>rowHtml(m,t,0,null,b));
   if(t.fu&&t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo DR)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><span><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></span></div>`).join('')}</div>`;
   view.innerHTML=h}
-const player=document.getElementById('player'),pframe=document.getElementById('pframe');
-setTimeout(()=>{const x=T.find(t=>t.tid);if(!x||curTid)return;const w=document.createElement('iframe');w.setAttribute('aria-hidden','true');w.tabIndex=-1;w.style.cssText='position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px';w.src='https://embed.tidal.com/tracks/'+x.tid;w.onload=()=>setTimeout(()=>w.remove(),4000);document.body.appendChild(w)},2500);
-
-let wantPlay=false,curTid=null,tries=0,tmr=null;const sendPlay=()=>{if(!wantPlay||!pframe.contentWindow||tries>=30)return;tries++;pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*');clearTimeout(tmr);tmr=setTimeout(sendPlay,300)};
+const player=document.getElementById('player');let pframe=document.getElementById('pframe');const phint=document.getElementById('phint');
+/* Ojo: mandarle 'play' varias veces seguidas mientras carga hace que Tidal pida iniciar sesión.
+   Se manda UNA vez (0,4 s después de cargar) y solo se repite si en 1,3 s no contestó. */
+let wantPlay=false,curTid=null,tries=0,tmr=null,hintT=null,sonando=false,listo=0;const sendPlay=()=>{clearTimeout(tmr);if(!wantPlay||!pframe.contentWindow||tries>=4)return;if(!listo){return}const falta=listo+400-Date.now();if(falta>0){tmr=setTimeout(sendPlay,falta);return}tries++;pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*');tmr=setTimeout(sendPlay,1300)};
 window.addEventListener('message',e=>{if(e.source!==pframe.contentWindow)return;let d=e.data;if(typeof d==='string')try{d=JSON.parse(d)}catch(err){return}
-  if(d&&(d.paused===false||'activatePlayerId' in d)){wantPlay=false;clearTimeout(tmr);return}if(wantPlay&&tries===0)setTimeout(sendPlay,250)});
-pframe.addEventListener('load',()=>{if(wantPlay){tries=0;clearTimeout(tmr);tmr=setTimeout(sendPlay,150)}});
-function play(tid){wantPlay=true;tries=0;clearTimeout(tmr);player.hidden=false;document.body.classList.add('playing');
-  if(String(tid)===String(curTid)){sendPlay();return}curTid=tid;pframe.src='https://embed.tidal.com/tracks/'+encodeURIComponent(tid)}
-document.getElementById('pclose').addEventListener('click',()=>{wantPlay=false;curTid=null;clearTimeout(tmr);pframe.src='about:blank';player.hidden=true;document.body.classList.remove('playing')});
+  if(d&&(d.paused===false||'activatePlayerId' in d)){sonando=true;phint.hidden=true;wantPlay=false;clearTimeout(tmr);return}});
+/* cada tema en un cuadro nuevo: reusar el mismo cuadro hace que Tidal pida iniciar sesión */
+function nuevoCuadro(src){const f=document.createElement('iframe');f.id='pframe';f.title='Reproductor de Tidal';f.setAttribute('allow','encrypted-media; autoplay');f.tabIndex=abierto()?0:-1;f.addEventListener('load',()=>{if(f!==pframe||!/^https:/.test(f.src))return;listo=Date.now();if(wantPlay){tries=0;sendPlay()}});listo=0;f.src=src;pframe.replaceWith(f);pframe=f}
+function cargar(tid){if(String(tid)===String(curTid))return;curTid=tid;sonando=false;nuevoCuadro('https://embed.tidal.com/tracks/'+encodeURIComponent(tid))}
+/* deja el tema cargado de antemano (cerrado) para que al tocar ▶ arranque enseguida */
+const abierto=()=>!player.classList.contains('cerrado');
+function precargar(tid){if(tid&&!abierto())cargar(tid)}
+function play(tid){wantPlay=true;tries=0;clearTimeout(tmr);player.classList.remove('cerrado');player.removeAttribute('aria-hidden');pframe.tabIndex=0;document.body.classList.add('playing');
+  phint.hidden=true;clearTimeout(hintT);hintT=setTimeout(()=>{if(!sonando)phint.hidden=false},2500);
+  if(String(tid)===String(curTid)){sendPlay();return}cargar(tid)}
+document.getElementById('pclose').addEventListener('click',()=>{wantPlay=false;curTid=null;sonando=false;clearTimeout(tmr);clearTimeout(hintT);nuevoCuadro('about:blank');player.classList.add('cerrado');player.setAttribute('aria-hidden','true');pframe.tabIndex=-1;phint.hidden=true;document.body.classList.remove('playing')});
+const preEv=e=>{const b=e.target.closest&&e.target.closest('[data-play]');if(b)precargar(b.dataset.play)};
+document.addEventListener('pointerover',preEv,{passive:true});document.addEventListener('touchstart',preEv,{passive:true});document.addEventListener('focusin',preEv);
 view.addEventListener('click',e=>{const ab=e.target.closest('[data-add]');if(ab){addItem(+ab.dataset.add);if(ab.dataset.go)pick(+ab.dataset.add,false);return}
   const pb=e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
 view.addEventListener('keydown',e=>{if(e.target.closest('[data-play],[data-add]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
