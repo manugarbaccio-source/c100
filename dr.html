@@ -281,6 +281,26 @@ let decSel=new Set();try{decSel=new Set(JSON.parse(localStorage.getItem(decKey)|
 const decOk=t=>!decSel.size||decSel.has(t.dc);
 const decTxt=()=>decSel.size?' · '+[...decSel].sort().map(decLbl).join(', '):'';
 let lastQ=null;
+
+const FAM={'Disco':[['01',2],['12',1],['06',1],['11',1]],'Synth':[['02',2],['05',1],['06',1],['11',1]],'Pop':[['03',2],['11',2],['09',1]],'Rock':[['04',2],['12',2],['05',1]],'Alternativo':[['05',2],['02',1],['04',1]],'Dance':[['06',2],['02',1],['11',1]],'Castellano':[['08',2],['10',2],['09',2]],'Reggae':[['07',2],['05',1]]};
+const OE_SKIP=m=>!!m.asp||(hideBad&&rules(m.i).length>0),OE_EXTRA=(t,m)=>Math.min(2,Math.log10(1+(m.n||0)))+(t.voz&&t.voz===m.voz?.5:0)-(rules(m.i).length?100:0);
+
+/* ---------- De otra época: familias de estilo que cruzan décadas ---------- */
+const famOf=new Map();for(const [f,l] of Object.entries(FAM))for(const [e,w] of l)(famOf.get(e)||famOf.set(e,[]).get(e)).push([f,w]);
+const eCode=t=>String(t.e||'').slice(0,2);
+const camel=k=>{const m=/^(\d{1,2})([AB])$/.exec(k||'');return m?[+m[1],m[2]]:null};
+const keyOk=(a,b)=>{a=camel(a);b=camel(b);if(!a||!b)return false;if(a[1]===b[1]){const d=Math.abs(a[0]-b[0]);return d<=1||d===11}return a[0]===b[0]};
+const bpmGap=(a,b)=>!a||!b?9:Math.min(Math.abs(a-b),Math.abs(a-2*b),Math.abs(2*a-b))/a;
+let oeLim=20;
+function otraEpoca(t,skip){const F=famOf.get(eCode(t));if(!F||!t.dc)return[];const out=[];
+  for(const m of T){if(m.i===t.i||!m.dc||m.dc===t.dc||skip.has(m.i)||!decOk(m)||(OE_SKIP&&OE_SKIP(m)))continue;const G=famOf.get(eCode(m));if(!G)continue;
+    let fw=0,fn='';for(const [f,w] of F)for(const [g,v] of G)if(f===g){const L=FAM[f],d=Math.abs(L.findIndex(x=>x[0]===eCode(t))-L.findIndex(x=>x[0]===eCode(m))),p=w*v+(w===2&&v===2?(d<=1?1.5:d===2?.5:0):0);if(p>fw){fw=p;fn=f}}
+    if(!fw)continue;const g=bpmGap(t.b,m.b),ko=keyOk(t.k,m.k);
+    out.push({m,fn,s:fw*3+(g<=.04?6:g<=.08?4:g<=.12?2:g>1?-1:0)+(ko?1.5:0)+OE_EXTRA(t,m)})}
+  return out.sort((a,b)=>b.s-a.s)}
+function oeHtml(t,skip,row){const L=otraEpoca(t,skip);if(!L.length)return'';const F=famOf.get(eCode(t)).filter(x=>x[1]===2).map(x=>x[0]).join(' / ');
+  return `<div class="bar"><h3>De otra época (${L.length})${esc(decTxt())}</h3><span class="hint">Familia ${esc(F)}: mismo ADN en otras décadas, primero los de BPM y tono parecidos.</span></div><div class="list">${L.slice(0,oeLim).map(x=>row(x.m,`<span class="lvl l1">${esc(x.fn)}</span>`)).join('')}</div>${L.length>oeLim?`<p style="text-align:center;margin:14px 0"><button type="button" class="btn" id="oeMas">Ver 20 más (quedan ${L.length-oeLim})</button></p>`:''}`}
+document.getElementById('view').addEventListener('click',e=>{if(e.target.id==='oeMas'){const y=window.scrollY;oeLim+=20;render();window.scrollTo(0,y)}});
 const decsEl=document.getElementById('decs');
 function drawDecs(){decsEl.innerHTML='<span>Década:</span>'+DECS.map(d=>`<label class="${decSel.has(d)?'on':''}"><input type="checkbox" value="${d}" ${decSel.has(d)?'checked':''}>${decLbl(d)} <small>${T.filter(t=>t.dc===d).length}</small></label>`).join('')+(decSel.size?'<button type="button" id="decAll">Todas</button>':'')}
 drawDecs();
@@ -308,7 +328,7 @@ function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;tr
   trailEl.innerHTML='';if(keepY==null)window.scrollTo({top:0,behavior:'smooth'});else window.scrollTo(0,keepY);const mb=document.getElementById('masList'),tb=document.getElementById('todoList');if(mb)mb.onclick=()=>showList(R,lim+200);if(tb)tb.onclick=()=>showList(R,R.r.length)}
 /* ---------- ficha ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=false;
-function pick(i,fresh){cur=i;lastQ=null;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
+function pick(i,fresh){cur=i;lastQ=null;oeLim=20;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
 function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
   return `<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
 function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),ad=artDup(m.i);
@@ -334,6 +354,7 @@ function render(){
   h+=`<div class="bar"><h3>${t.asp?'Del catálogo DR, salieron pegados en Aspen':'Pueden ir después'} (${rows.length})${esc(decTxt())}</h3><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>
   <div class="list">${rows.map(x=>rowHtml(x.m,t,x.lv,x.co)).join('')||'<p class="empty" style="padding:16px">Ninguna sugerida cumple las reglas este finde.</p>'}</div>`;
   if(asr.length){const ok=asr.filter(x=>!hideBad||!rules(x.m.i).length);h+=`<div class="bar"><h3>Sugerencias Aspen (${ok.length})</h3><span class="hint">No están en el catálogo DR; Aspen los pasó pegados a este tema un finde.</span></div><div class="list">${ok.map(x=>rowHtml(x.m,t,0,[0,0,0,0,x.c],'<span class="lvl la">Aspen</span>')).join('')}</div>`}
+  h+=oeHtml(t,new Set(t.co.map(c=>c[0])),(m,b)=>rowHtml(m,t,0,null,b));
   if(t.fu&&t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo DR)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><span><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></span></div>`).join('')}</div>`;
   view.innerHTML=h}
 const player=document.getElementById('player'),pframe=document.getElementById('pframe');

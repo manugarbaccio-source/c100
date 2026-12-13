@@ -191,7 +191,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612091925';
+const APP_V='202612131637';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -285,6 +285,26 @@ let decSel=new Set();try{decSel=new Set(JSON.parse(localStorage.getItem(decKey)|
 const decOk=t=>!decSel.size||decSel.has(t.dc);
 const decTxt=()=>decSel.size?' · '+[...decSel].sort().map(decLbl).join(', '):'';
 let lastQ=null;
+
+const FAM={'Disco':[['01',2],['15',2],['16',2],['02',1],['13',1]],'Euro':[['04',2],['02',2],['05',2],['06',2],['08',2]],'Synth':[['03',2],['09',2],['02',1],['16',1]],'House':[['13',2],['14',2],['05',1],['12',1],['15',1]],'Rave':[['10',2],['07',2],['11',1],['08',1]],'Breaks':[['11',2],['12',2]]};
+const OE_SKIP=null,OE_EXTRA=(t,m)=>({A:1,B:.5}[String(m.c||'')[2]]||0);
+
+/* ---------- De otra época: familias de estilo que cruzan décadas ---------- */
+const famOf=new Map();for(const [f,l] of Object.entries(FAM))for(const [e,w] of l)(famOf.get(e)||famOf.set(e,[]).get(e)).push([f,w]);
+const eCode=t=>String(t.e||'').slice(0,2);
+const camel=k=>{const m=/^(\d{1,2})([AB])$/.exec(k||'');return m?[+m[1],m[2]]:null};
+const keyOk=(a,b)=>{a=camel(a);b=camel(b);if(!a||!b)return false;if(a[1]===b[1]){const d=Math.abs(a[0]-b[0]);return d<=1||d===11}return a[0]===b[0]};
+const bpmGap=(a,b)=>!a||!b?9:Math.min(Math.abs(a-b),Math.abs(a-2*b),Math.abs(2*a-b))/a;
+let oeLim=20;
+function otraEpoca(t,skip){const F=famOf.get(eCode(t));if(!F||!t.dc)return[];const out=[];
+  for(const m of T){if(m.i===t.i||!m.dc||m.dc===t.dc||skip.has(m.i)||!decOk(m)||(OE_SKIP&&OE_SKIP(m)))continue;const G=famOf.get(eCode(m));if(!G)continue;
+    let fw=0,fn='';for(const [f,w] of F)for(const [g,v] of G)if(f===g){const L=FAM[f],d=Math.abs(L.findIndex(x=>x[0]===eCode(t))-L.findIndex(x=>x[0]===eCode(m))),p=w*v+(w===2&&v===2?(d<=1?1.5:d===2?.5:0):0);if(p>fw){fw=p;fn=f}}
+    if(!fw)continue;const g=bpmGap(t.b,m.b),ko=keyOk(t.k,m.k);
+    out.push({m,fn,s:fw*3+(g<=.04?6:g<=.08?4:g<=.12?2:g>1?-1:0)+(ko?1.5:0)+OE_EXTRA(t,m)})}
+  return out.sort((a,b)=>b.s-a.s)}
+function oeHtml(t,skip,row){const L=otraEpoca(t,skip);if(!L.length)return'';const F=famOf.get(eCode(t)).filter(x=>x[1]===2).map(x=>x[0]).join(' / ');
+  return `<div class="bar"><h3>De otra época (${L.length})${esc(decTxt())}</h3><span class="hint">Familia ${esc(F)}: mismo ADN en otras décadas, primero los de BPM y tono parecidos.</span></div><div class="list">${L.slice(0,oeLim).map(x=>row(x.m,`<span class="lvl l1">${esc(x.fn)}</span>`)).join('')}</div>${L.length>oeLim?`<p style="text-align:center;margin:14px 0"><button type="button" class="btn" id="oeMas">Ver 20 más (quedan ${L.length-oeLim})</button></p>`:''}`}
+document.getElementById('view').addEventListener('click',e=>{if(e.target.id==='oeMas'){const y=window.scrollY;oeLim+=20;render();window.scrollTo(0,y)}});
 const decsEl=document.getElementById('decs');
 function drawDecs(){decsEl.innerHTML='<span>Década:</span>'+DECS.map(d=>`<label class="${decSel.has(d)?'on':''}"><input type="checkbox" value="${d}" ${decSel.has(d)?'checked':''}>${decLbl(d)} <small>${T.filter(t=>t.dc===d).length}</small></label>`).join('')+(decSel.size?'<button type="button" id="decAll">Todas</button>':'')}
 drawDecs();
@@ -313,7 +333,7 @@ function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;tr
 /* ---------- vista del tema ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');
 let cur=null,trail=[],hideDays='';
-function pick(i,fresh){cur=i;lastQ=null;drop.hidden=true;q.value='';hits=[];
+function pick(i,fresh){cur=i;lastQ=null;oeLim=20;drop.hidden=true;q.value='';hits=[];
   if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}
   render();window.scrollTo({top:0,behavior:'smooth'})}
 function airedTxt(i){const l=playsBy.get(i);if(!l||!l.length)return `<span class="never">No salió</span>`;
@@ -344,7 +364,7 @@ function render(){
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
   <div class="tags"><span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${fam?`<span class="tag">Familia Tidal: ${esc(fam)}</span>`:''}</div>
   <div class="listen"><button type="button" class="btn pri" data-add="${t.i}">+ Agregar a la programación</button>${t.tid?`<button type="button" class="btn" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en la app de Tidal</a>`:''}</div><div class="aired">${l.length?`Salió <b>${l.length} ${l.length>1?'veces':'vez'}</b>: ${byNear(l).slice(0,4).map(p=>esc(fmtPlay(p))+' ('+rel(dist(p))+', '+hd(p)+')').join(' · ')}`:'<span class="never">Todavía no salió en las programaciones cargadas.</span>'}</div></section>`;
-  if(!t.co.length&&!t.tid){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`;return}
+  if(!t.co.length&&!t.tid){view.innerHTML=h+`<p class="empty">Este tema no se encontró en Tidal, así que no tengo sugerencias para él.</p>`+oeHtml(t,new Set(),(m,b)=>rowHtml(m,t,false,b));return}
   const win=hideDays===''?2:+hideDays;
   let rows=t.co.map(([j,lv],rank)=>{const m=byI.get(j),pl=playsBy.get(j)||[];
     const recent=pl.some(p=>Math.abs(dist(p))<=win);return{m,lv,rank,recent}});
@@ -354,6 +374,7 @@ function render(){
   h+=`<div class="bar"><h3>Pueden ir después (${rows.length})${esc(decTxt())}</h3><label>Mostrar
    <select id="hide"><option value=""${hideDays===''?' selected':''}>todos (los que salieron a 2 programas o menos van al final)</option><option value="0"${hideDays==='0'?' selected':''}>ocultar los que ya están en este programa</option><option value="2"${hideDays==='2'?' selected':''}>ocultar los de 2 programas antes o después</option><option value="4"${hideDays==='4'?' selected':''}>ocultar los de 4 programas antes o después</option></select></label></div>
   <div class="list">${rows.map(r=>rowHtml(r.m,t,r.recent,`<span class="lvl l${r.lv}">${['Parecido','Bien','Muy bien'][r.lv]}</span>`)).join('')||'<p class="empty" style="padding:16px">Todas las sugeridas salieron en ese período.</p>'}</div>`;
+  h+=oeHtml(t,new Set(t.co.map(c=>c[0])),(m,b)=>rowHtml(m,t,false,b));
   if(t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></div>`).join('')}</div>`;
   if(t.tid)h+=`<div class="bar"><h3>Tidal hoy</h3><button class="btn" type="button" id="liveBtn">${live.has(t.tid)&&live.get(t.tid)!=='cargando'?'Volver a preguntar':'Preguntarle a Tidal ahora'}</button></div><div id="live">${liveHtml(t)}</div>`;
   view.innerHTML=h;
