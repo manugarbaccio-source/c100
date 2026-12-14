@@ -134,7 +134,7 @@ body.playing main{padding-bottom:140px}
 .pact{display:flex;gap:4px;justify-content:flex-end}.pact button{background:var(--bg2);border:1px solid var(--line);border-radius:8px;min-width:36px;min-height:36px;cursor:pointer;color:var(--ink)}
 .plist{border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:30;max-width:90vw}
-body.playing .toast{bottom:130px}.toast.warn{background:var(--acc);color:#fff}
+body.playing .toast{bottom:130px}.toast.warn{background:var(--acc);color:#fff}.toast .undo{margin-left:10px;background:none;border:0;color:var(--acc);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:4px 2px}
 .save{font-size:13px;color:var(--mute);margin-left:auto;align-self:center}.save.err{color:var(--acc)}
 @media(max-width:700px){.prow{grid-template-columns:104px minmax(0,1fr) 48px;}.prow .bpm{display:none}.prow .pact{grid-column:1/4;justify-content:flex-start}}
 @media(max-width:700px){.row{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"nm nm bpm" "lvl when when";gap:10px 12px;padding:14px}
@@ -389,7 +389,7 @@ trailEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){cu
 /* ---------- programación ---------- */
 const progPane=document.getElementById('progPane'),sugPane=document.getElementById('sugPane'),tabS=document.getElementById('tabS'),tabP=document.getElementById('tabP');
 const toastEl=document.getElementById('toast');let toastT=null;
-function toast(m,warn){toastEl.textContent=m;toastEl.classList.toggle('warn',!!warn);toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>toastEl.hidden=true,warn?4500:2600)}
+function toast(m,warn,undo){toastEl.textContent=m;toastEl.classList.toggle('warn',!!warn);if(undo){const b=document.createElement('button');b.type='button';b.className='undo';b.textContent='Deshacer';b.onclick=()=>{toastEl.hidden=true;undo()};toastEl.append(' ',b)}toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>toastEl.hidden=true,undo?6000:warn?4500:2600)}
 function showTab(p){tabS.setAttribute('aria-selected',!p);tabP.setAttribute('aria-selected',!!p);sugPane.hidden=!!p;progPane.hidden=!p;if(p){renderProg();irAlFinal()}}
 /* al entrar a Programación: ir al último tema agregado (o al último de la lista) */
 let lastAdd=null;function irAlFinal(){const it=curItems();if(!it.length)return;let k=it.length-1;if(lastAdd&&lastAdd.p===pday()){const j=it.map(x=>x.i).lastIndexOf(lastAdd.i);if(j>=0)k=j}const el=progPane.querySelector('.prow[data-k="'+k+'"]');if(!el)return;setTimeout(()=>{el.scrollIntoView({block:'center'});if(el.animate)el.animate([{background:'rgba(255,107,87,.32)'},{background:'rgba(255,107,87,0)'}],{duration:2400,easing:'ease-out'})},0)}
@@ -407,7 +407,7 @@ function changed(){pend.add(pday());index();render();renderProg();setSave('Guard
 async function flush(){for(const p of [...pend]){const items=(arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d,f:!!x.f}));
   const r=await sb.rpc(CFG.rpc,{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message,true);return}pend.delete(p)}setSave('Guardado ✓')}
 function addItem(i){const m=byI.get(i);if(!m)return;const tk=s=>key(String(s||'').replace(/\(.*?\)|\[.*?\]/g,''));const ya=sched(curItems()).find(x=>x.i===m.i||(tk(x.t)===tk(m.t)&&sameArt(x.a,m.a)));if(ya){toast(`No se agregó: ${m.t} ya está en la programación a las ${hm(ya.start)}`,true);return}const r=rules(i),ad=artDup(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});arm.set(pday(),it);lastAdd={p:pday(),i:m.i};
-  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':ad?' (ojo: artista repetido ese día)':''}`);changed()}
+  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':ad?' (ojo: artista repetido ese día)':''}`,false,()=>{const it2=curItems().slice(),j=it2.map(y=>y.i).lastIndexOf(m.i);if(j<0)return;it2.splice(j,1);arm.set(pday(),it2);toast('Quitado: '+m.t);changed()});changed()}
 function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
   const START=startOf(target),total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
   document.getElementById('progSum').textContent=n?` · ${n} temas · ${falta>=0?'faltan '+fdur(falta):'sobran '+fdur(-falta)}`:'';
