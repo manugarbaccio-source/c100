@@ -194,7 +194,7 @@ body.playing .toast{bottom:130px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const APP_V='202612132055';
+const APP_V='202612140837';
 const SB_URL='https://vaotsbdzbweytxymzydg.supabase.co',SB_KEY='sb_publishable_fSyjP0Wf027F26Wdrsqs8Q_56YjUakN';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function init(D){
@@ -384,10 +384,10 @@ function render(){
 }
 const player=document.getElementById('player');let pframe=document.getElementById('pframe');const phint=document.getElementById('phint');
 /* Ojo: mandarle 'play' varias veces seguidas mientras carga hace que Tidal pida iniciar sesión.
-   Se manda UNA vez (0,4 s después de cargar) y solo se repite si en 1,3 s no contestó. */
-let wantPlay=false,curTid=null,tries=0,tmr=null,hintT=null,sonando=false,listo=0;const sendPlay=()=>{clearTimeout(tmr);if(!wantPlay||!pframe.contentWindow||tries>=4)return;if(!listo){return}const falta=listo+400-Date.now();if(falta>0){tmr=setTimeout(sendPlay,falta);return}tries++;pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*');tmr=setTimeout(sendPlay,1300)};
+   Se manda una vez (0,5 s después de cargar) y otra de confirmación 1,5 s después (a veces Tidal ignora la primera; si ya suena, no pasa nada). */
+let wantPlay=false,curTid=null,tries=0,tmr=null,hintT=null,sonando=false,listo=0;const sendPlay=()=>{clearTimeout(tmr);if(!wantPlay||!pframe.contentWindow||tries>=4)return;if(!listo){return}const falta=listo+500-Date.now();if(falta>0){tmr=setTimeout(sendPlay,falta);return}tries++;pframe.contentWindow.postMessage(JSON.stringify({commandName:'play'}),'*');if(sonando&&tries>=2){wantPlay=false;return}tmr=setTimeout(sendPlay,tries===1?1500:1300)};
 window.addEventListener('message',e=>{if(e.source!==pframe.contentWindow)return;let d=e.data;if(typeof d==='string')try{d=JSON.parse(d)}catch(err){return}
-  if(d&&(d.paused===false||'activatePlayerId' in d)){sonando=true;phint.hidden=true;wantPlay=false;clearTimeout(tmr);return}});
+  if(d&&(d.paused===false||'activatePlayerId' in d)){sonando=true;phint.hidden=true;if(tries>=2){wantPlay=false;clearTimeout(tmr)}return}});
 /* cada tema en un cuadro nuevo: reusar el mismo cuadro hace que Tidal pida iniciar sesión */
 function nuevoCuadro(src){const f=document.createElement('iframe');f.id='pframe';f.title='Reproductor de Tidal';f.setAttribute('allow','encrypted-media; autoplay');f.tabIndex=abierto()?0:-1;f.addEventListener('load',()=>{if(f!==pframe||!/^https:/.test(f.src))return;listo=Date.now();if(wantPlay){tries=0;sendPlay()}});listo=0;f.src=src;pframe.replaceWith(f);pframe=f}
 function cargar(tid){if(String(tid)===String(curTid))return;curTid=tid;sonando=false;nuevoCuadro('https://embed.tidal.com/tracks/'+encodeURIComponent(tid))}
