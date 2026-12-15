@@ -126,6 +126,10 @@ body.playing main{padding-bottom:140px}
 .prow{display:grid;grid-template-columns:110px minmax(0,1fr) 56px 54px 158px;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
 .artw{display:block;font-size:12px;color:var(--warn,#e0a800)}
 .repd{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:9px;font-size:11.5px;font-weight:700;background:#6d5dfc;color:#fff}
+
+.repl{padding:10px 12px 12px 108px;background:var(--bg2);border-bottom:1px solid var(--line)}.repl label{display:block;font-size:13px;margin-bottom:6px}.repl .rrow{display:flex;gap:6px}.repl input{flex:1;min-width:0;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}.repl .rcl{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 12px;color:var(--ink);cursor:pointer}
+.rres{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:320px;overflow:auto}.rres button{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--ink);cursor:pointer}.rres button:hover{border-color:var(--acc)}.rres button small{display:block;opacity:.75;font-size:12px}.rres button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:700px){.repl{padding-left:12px}}
 .prow.rep{box-shadow:inset 4px 0 0 #6d5dfc}
 .psum .repn{color:#8f84ff;font-weight:700}
 .pact button.on{background:var(--acc);border-color:var(--acc);color:#fff}.finh{padding:4px 12px 6px 108px;font-size:12px;color:var(--acc);border-bottom:1px solid var(--line);background:var(--bg)}
@@ -425,7 +429,7 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
     h+=`<div class="prow ${x.start>=END?'over':''}" data-k="${k}" data-h="${b}"><span class="ph"><button type="button" class="grip" data-drag="${k}" aria-label="Arrastrar para mover" title="Arrastrar para mover"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><span class="pn">${++nb}</span>${hm(x.start)}</span>
       <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
-      <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-fin="${k}" class="${x.f?'on':''}" title="${x.f?'Hora terminada acá (tocá para deshacer)':'Terminar la hora con este tema'}" aria-label="Terminar la hora con este tema">⏭</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>${x.f&&blkSum<3300?'<div class="finh">Hora terminada a mano</div>':''}`});
+      <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-fin="${k}" class="${x.f?'on':''}" title="${x.f?'Hora terminada acá (tocá para deshacer)':'Terminar la hora con este tema'}" aria-label="Terminar la hora con este tema">⏭</button><button type="button" data-rp="${k}" title="Reemplazar por otro tema" aria-label="Reemplazar por otro tema">⇄</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>${x.f&&blkSum<3300?'<div class="finh">Hora terminada a mano</div>':''}`});
   h+='</div>';const last=it[n-1];
   h+=`<p style="margin-top:16px"><button type="button" class="btn pri" data-go="${last.i??''}">Seguir desde el último tema (${esc(last.t)})</button></p>`;
   progPane.innerHTML=h.replace('<div class="plist"></div>','')}
@@ -457,11 +461,25 @@ function drgEnd(ok){const d=drg;if(!d)return;drg=null;clearInterval(drgT);docume
 progPane.addEventListener('pointermove',e=>{if(drg&&e.pointerId===drg.id){e.preventDefault();drgMove(e.clientY)}});
 progPane.addEventListener('pointerup',e=>{if(drg&&e.pointerId===drg.id)drgEnd(true)});
 progPane.addEventListener('pointercancel',e=>{if(drg&&e.pointerId===drg.id)drgEnd(false)});
+
+const rTk=s=>key(String(s||'').replace(/\(.*?\)|\[.*?\]/g,''));
+function replRes(d){const k=+d.dataset.k,P=parseQ(d.querySelector('input').value),box=d.querySelector('.rres');if(!P.w.length&&P.bpm==null){box.innerHTML='';return}
+  let r=T.filter(t=>P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));if(P.bpm!=null)r=r.filter(t=>t.b&&Math.abs(t.b-P.bpm)<=5);const s=P.w.join(' ');
+  r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||a.s.localeCompare(b.s));const sc=sched(curItems());
+  box.innerHTML=r.slice(0,12).map(m=>{const ya=sc.find((x,j)=>j!==k&&(x.i===m.i||(rTk(x.t)===rTk(m.t)&&sameArt(x.a,m.a))));
+    return `<button type="button" data-rpick="${m.i}" ${ya?'disabled':''}><b>${esc(m.t)}</b><small>${esc(m.a)}${m.b?' · '+m.b+' BPM':''}${m.d?' · '+fdur(m.d):''}${ya?' · ya está a las '+hm(ya.start):''}</small></button>`}).join('')||'<p class="hint">No encontré nada con eso.</p>'}
+function replDo(k,i){const m=byI.get(i);if(!m)return;const it=curItems().slice(),old=it[k];if(!old)return;it[k]={i:m.i,a:m.a,t:m.t,d:m.d||null,f:!!old.f};arm.set(pday(),it);lastAdd={p:pday(),i:m.i};
+  toast(`Reemplazado: ${old.t} → ${m.t}`,false,()=>{const it2=curItems().slice(),j=it2.findIndex(y=>y.i===m.i);if(j<0)return;it2[j]={...old,f:!!it2[j].f};arm.set(pday(),it2);toast('Vuelve: '+old.t);changed()});changed()}
 progPane.addEventListener('click',async e=>{const t=e.target;
   const pb=t.closest('[data-play]');if(pb){play(pb.dataset.play);return}
   const mv=t.closest('[data-mv]');if(mv){const k=+mv.dataset.mv,j=k+(+mv.dataset.dir),it=curItems().slice();if(j<0||j>=it.length)return;{const fk=!!it[k].f,fj=!!it[j].f;[it[k],it[j]]=[{...it[j],f:fk},{...it[k],f:fj}]}arm.set(pday(),it);changed();return}
   const fin=t.closest('[data-fin]');if(fin){const it=curItems().map(x=>({...x}));const x=it[+fin.dataset.fin];x.f=!x.f;arm.set(pday(),it);toast(x.f?'Hora terminada después de '+x.t:'Listo, la hora sigue');changed();return}
   const rm=t.closest('[data-rm]');if(rm){const it=curItems().slice();const [x]=it.splice(+rm.dataset.rm,1);arm.set(pday(),it);toast('Quitado: '+x.t);changed();return}
+  const rb=t.closest('[data-rp]');if(rb){const row=rb.closest('.prow'),k=+rb.dataset.rp,nx=row.nextElementSibling;if(nx&&nx.classList.contains('repl')){nx.remove();return}progPane.querySelectorAll('.repl').forEach(x=>x.remove());const x=curItems()[k];if(!x)return;
+    const d=document.createElement('div');d.className='repl';d.dataset.k=k;d.innerHTML=`<label>Reemplazar <b>${esc(x.t)}</b> <small>(${esc(x.a)})</small> por:</label><div class="rrow"><input type="search" placeholder="Buscá tema o artista" autocomplete="off" aria-label="Buscar el tema nuevo"><button type="button" class="rcl">Cancelar</button></div><div class="rres"></div>`;row.after(d);
+    const inp=d.querySelector('input');inp.addEventListener('input',()=>replRes(d));inp.addEventListener('keydown',ev=>{if(ev.key==='Escape')d.remove();if(ev.key==='Enter'){ev.preventDefault();const f=d.querySelector('[data-rpick]:not([disabled])');if(f)f.click()}});setTimeout(()=>inp.focus(),0);return}
+  if(t.closest('.rcl')){t.closest('.repl').remove();return}
+  const rk=t.closest('[data-rpick]');if(rk){if(!rk.disabled)replDo(+rk.closest('.repl').dataset.k,+rk.dataset.rpick);return}
   const go=t.closest('[data-go]');if(go&&go.dataset.go!==''){showTab(false);pick(+go.dataset.go,true);return}
   if(t.id==='pcopy'){const txt=sched(curItems()).map(x=>`${hm(x.start)}  ${x.a} - ${x.t}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Programación copiada ✓')}catch(err){toast('No se pudo copiar')}}});
 document.getElementById('refresh').addEventListener('click',async()=>{try{if(pend.size){clearTimeout(saveT);await flush()}await loadArm();index();render();renderProg();toast('Actualizado ✓')}catch(err){toast('No se pudo actualizar: '+(err.message||err))}});
