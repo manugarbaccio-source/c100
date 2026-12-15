@@ -128,7 +128,8 @@ body.playing main{padding-bottom:140px}
 .repd{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:9px;font-size:11.5px;font-weight:700;background:#6d5dfc;color:#fff}
 
 .repl{padding:10px 12px 12px 108px;background:var(--bg2);border-bottom:1px solid var(--line)}.repl label{display:block;font-size:13px;margin-bottom:6px}.repl .rrow{display:flex;gap:6px}.repl input{flex:1;min-width:0;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}.repl .rcl{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 12px;color:var(--ink);cursor:pointer}
-.rres{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:320px;overflow:auto}.rres button{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--ink);cursor:pointer}.rres button:hover{border-color:var(--acc)}.rres button small{display:block;opacity:.75;font-size:12px}.rres button:disabled{opacity:.45;cursor:not-allowed}
+.rres{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:460px;overflow:auto}.rres button{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--ink);cursor:pointer}.rres button:hover{border-color:var(--acc)}.rres button small{display:block;opacity:.75;font-size:12px}.rres button:disabled{opacity:.45;cursor:not-allowed}
+.rres .rsh{margin:2px 0 0;font-size:12px;font-weight:700;opacity:.8}.rres button small.why{color:#8f84ff;opacity:1}.rres button small.rw{color:var(--warn,#e0a800);opacity:1}
 @media(max-width:700px){.repl{padding-left:12px}}
 .prow.rep{box-shadow:inset 4px 0 0 #6d5dfc}
 .psum .repn{color:#8f84ff;font-weight:700}
@@ -463,7 +464,18 @@ progPane.addEventListener('pointerup',e=>{if(drg&&e.pointerId===drg.id)drgEnd(tr
 progPane.addEventListener('pointercancel',e=>{if(drg&&e.pointerId===drg.id)drgEnd(false)});
 
 const rTk=s=>key(String(s||'').replace(/\(.*?\)|\[.*?\]/g,''));
-function replRes(d){const k=+d.dataset.k,P=parseQ(d.querySelector('input').value),box=d.querySelector('.rres');if(!P.w.length&&P.bpm==null){box.innerHTML='';return}
+const rPen=i=>typeof rules==='function'?(rules(i).length?4:0):((playsBy.get(i)||[]).some(p=>{const d=dist(p);return d!==0&&Math.abs(d)<=2})?2:0);
+function replSug(k){const it=sched(curItems()),old=it[k],prev=it[k-1],next=it[k+1];if(!old)return[];
+  const mp=x=>{const t=x&&x.i!=null&&byI.get(x.i);return new Map(t&&t.co?t.co.map(([j,lv])=>[j,(lv??1)+1]):[])};const P=mp(prev),N=mp(next),O=mp(old),ob=old.i!=null&&byI.get(old.i);
+  const out=[];for(const j of new Set([...P.keys(),...N.keys(),...O.keys()])){const m=byI.get(j);if(!m||j===old.i)continue;
+    if(it.some((x,z)=>z!==k&&(x.i===j||(rTk(x.t)===rTk(m.t)&&sameArt(x.a,m.a)))))continue;
+    const p=P.get(j)||0,n=N.get(j)||0,o=O.get(j)||0,pen=rPen(j),ad=it.some((x,z)=>z!==k&&sameArt(x.a,m.a));
+    const s=3*p+3*n+2*o-pen-(ad?6:0)-(ob&&ob.b&&m.b?Math.abs(ob.b-m.b)/20:0);
+    const why=[p?'va después de '+prev.t:'',n?'engancha con '+next.t:'',o?'parecido al que sacás':''].filter(Boolean).join(' · ');
+    out.push({m,s,why,warn:[pen?'salió hace poco':'',ad?'artista ya está ese día':''].filter(Boolean).join(' · ')})}
+  return out.sort((a,b)=>b.s-a.s).slice(0,5)}
+function replRes(d){const k=+d.dataset.k,P=parseQ(d.querySelector('input').value),box=d.querySelector('.rres');if(!P.w.length&&P.bpm==null){const sg=replSug(k);
+    box.innerHTML=sg.length?`<p class="rsh">Sugeridos para este lugar</p>`+sg.map(({m,why,warn})=>`<button type="button" data-rpick="${m.i}"><b>${esc(m.t)}</b><small>${esc(m.a)}${m.b?' · '+m.b+' BPM':''}${m.d?' · '+fdur(m.d):''}</small><small class="why">${esc(why)}</small>${warn?`<small class="rw">Ojo: ${esc(warn)}</small>`:''}</button>`).join(''):'<p class="hint">No tengo sugerencias para este lugar: buscalo arriba.</p>';return}
   let r=T.filter(t=>P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));if(P.bpm!=null)r=r.filter(t=>t.b&&Math.abs(t.b-P.bpm)<=5);const s=P.w.join(' ');
   r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||a.s.localeCompare(b.s));const sc=sched(curItems());
   box.innerHTML=r.slice(0,12).map(m=>{const ya=sc.find((x,j)=>j!==k&&(x.i===m.i||(rTk(x.t)===rTk(m.t)&&sameArt(x.a,m.a))));
@@ -477,7 +489,7 @@ progPane.addEventListener('click',async e=>{const t=e.target;
   const rm=t.closest('[data-rm]');if(rm){const it=curItems().slice();const [x]=it.splice(+rm.dataset.rm,1);arm.set(pday(),it);toast('Quitado: '+x.t);changed();return}
   const rb=t.closest('[data-rp]');if(rb){const row=rb.closest('.prow'),k=+rb.dataset.rp,nx=row.nextElementSibling;if(nx&&nx.classList.contains('repl')){nx.remove();return}progPane.querySelectorAll('.repl').forEach(x=>x.remove());const x=curItems()[k];if(!x)return;
     const d=document.createElement('div');d.className='repl';d.dataset.k=k;d.innerHTML=`<label>Reemplazar <b>${esc(x.t)}</b> <small>(${esc(x.a)})</small> por:</label><div class="rrow"><input type="search" placeholder="Buscá tema o artista" autocomplete="off" aria-label="Buscar el tema nuevo"><button type="button" class="rcl">Cancelar</button></div><div class="rres"></div>`;row.after(d);
-    const inp=d.querySelector('input');inp.addEventListener('input',()=>replRes(d));inp.addEventListener('keydown',ev=>{if(ev.key==='Escape')d.remove();if(ev.key==='Enter'){ev.preventDefault();const f=d.querySelector('[data-rpick]:not([disabled])');if(f)f.click()}});setTimeout(()=>inp.focus(),0);return}
+    const inp=d.querySelector('input');inp.addEventListener('input',()=>replRes(d));replRes(d);inp.addEventListener('keydown',ev=>{if(ev.key==='Escape')d.remove();if(ev.key==='Enter'){ev.preventDefault();const f=d.querySelector('[data-rpick]:not([disabled])');if(f)f.click()}});setTimeout(()=>inp.focus(),0);return}
   if(t.closest('.rcl')){t.closest('.repl').remove();return}
   const rk=t.closest('[data-rpick]');if(rk){if(!rk.disabled)replDo(+rk.closest('.repl').dataset.k,+rk.dataset.rpick);return}
   const go=t.closest('[data-go]');if(go&&go.dataset.go!==''){showTab(false);pick(+go.dataset.go,true);return}
