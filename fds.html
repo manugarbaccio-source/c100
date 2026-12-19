@@ -351,14 +351,14 @@ function search(raw){const P=parseQ(raw);if(!P.w.length&&P.bpm==null&&!decSel.si
   r.sort((a,b)=>(P.bpm!=null?Math.abs(a.b-P.bpm)-Math.abs(b.b-P.bpm):0)||(b.s.startsWith(s)-a.s.startsWith(s))||((a.asp||0)-(b.asp||0))||(b.n-a.n)||a.s.localeCompare(b.s));
   return{...P,r}}
 function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;trail=[];drop.hidden=true;lastQ=[R.bpm!=null?R.bpm+' bpm':'',R.w.join(' ')].join(' ');
-  slotC=slotSec();const n0=R.r.length;R={...R,r:R.r.filter(m=>!mismaHora(m.i))};const ocL=n0-R.r.length+(R.oc||0);R.oc=ocL;
+  slotC=slotSec();const n0=R.r.length;R={...R,r:R.r.filter(m=>!mismaHora(m.i)&&!(hideBad&&rules(m.i).length))};const ocL=n0-R.r.length+(R.oc||0);R.oc=ocL;
   const what=[R.bpm!=null?`${R.bpm-5} a ${R.bpm+5} BPM`:'',R.w.length?`"${R.w.join(' ')}"`:'',decSel.size?decTxt().slice(3):''].filter(Boolean).join(' · ');
   const ref={b:R.bpm};
-  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>lim?`<span class="hint">Muestro ${lim} de ${R.r.length}.</span>`:''}</div>`+ocTxt(ocL)+
+  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>lim?`<span class="hint">Muestro ${lim} de ${R.r.length}.</span>`:''}</div>`+`<div class="bar"><span class="hint">${ocL?`Oculté ${ocL} ${FDS?'que no cumplen las reglas':hideBad?'que no cumplen las reglas o salieron a esta misma hora el finde anterior':`que ${ocL>1?'salieron':'salió'} a esta misma hora el finde anterior`}.`:''}</span><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>`+
     (R.r.length?`<div class="list">${R.r.slice(0,lim).map(m=>rowHtml(m,ref,0,null,`<span class="lvl l0">${esc(m.c)}</span>`)).join('')}</div>${R.r.length>lim?`<p style="text-align:center;margin:14px 0"><button type="button" class="btn" id="masList">Ver ${Math.min(200,R.r.length-lim)} más (quedan ${R.r.length-lim})</button> <button type="button" class="btn" id="todoList">Ver todos</button></p>`:''}`:`<p class="empty">No hay temas con eso. Probá con otro BPM o estilo.</p>`);
   trailEl.innerHTML='';if(keepY==null)window.scrollTo({top:0,behavior:'smooth'});else window.scrollTo(0,keepY);const mb=document.getElementById('masList'),tb=document.getElementById('todoList');if(mb)mb.onclick=()=>showList(R,lim+200);if(tb)tb.onclick=()=>showList(R,R.r.length)}
 /* ---------- ficha ---------- */
-const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=false;
+const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=localStorage.getItem('c100hide'+MODE)==='1';
 function pick(i,fresh){cur=i;{const z=byI.get(i);if(z&&z.tid)setTimeout(()=>precargar(z.tid),0)}lastQ=null;oeLim=20;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
 function whenHtml(i){const df=diaFinde(i),dia=df.length?`<span class="recent">${df.map(x=>esc(fmt(x))).join('<br>')}</span><small>este finde, de día</small>`:'';const p=lastDR(i);if(!p)return dia+`<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
   return dia+`<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
@@ -368,6 +368,10 @@ function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),a
   return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||(co&&co[5]?`<span class="lvl l1">Juntos</span>`:`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`)}
     <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${diaDesp(m.i)?`<span class="artw">Ojo: ${esc(diaDesp(m.i))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span><span class="when">${whenHtml(m.i)}</span></div>`}
+const fuT=x=>key(String(x||'').replace(/\(.*?\)|\[.*?\]/g,'').split(' - ')[0]),fuW=a=>key(a).split(' ').filter(w=>w.length>3),fuIdx=new Map();
+for(const t of T){const k=fuT(t.t);(fuIdx.get(k)||fuIdx.set(k,[]).get(k)).push(t)}
+function fuMal(a,n){const w=fuW(a),ka=key(a),k=fuT(n);const c=[...(fuIdx.get(k)||[])];if(k.length>8)for(const [z,l] of fuIdx)if(z!==k&&z.length>8&&(z.endsWith(k)||k.endsWith(z)||z.startsWith(k)||k.startsWith(z)))c.push(...l);
+  return c.some(t=>(key(t.a)===ka||fuW(t.a).some(x=>w.includes(x)))&&(rules(t.i).length>0||mismaHora(t.i)))}
 function render(){slotC=slotSec();
   trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join(''):'';
   if(cur==null){view.innerHTML=`<p class="empty">Buscá un tema para ver qué puede ir después.</p>`;return}
@@ -387,7 +391,7 @@ function render(){slotC=slotSec();
   <div class="list">${rows.map(x=>rowHtml(x.m,t,x.lv,x.co)).join('')||'<p class="empty" style="padding:16px">Ninguna sugerida cumple las reglas este finde.</p>'}</div>`;
   if(asr.length){const ok=asr.filter(x=>!hideBad||!rules(x.m.i).length);h+=`<div class="bar"><h3>Sugerencias Aspen (${ok.length})</h3><span class="hint">No están en el catálogo DR; Aspen los pasó pegados a este tema un finde.</span></div><div class="list">${ok.map(x=>rowHtml(x.m,t,0,[0,0,0,0,x.c],'<span class="lvl la">Aspen</span>')).join('')}</div>`}
   h+=oeHtml(t,new Set(t.co.map(c=>c[0])),(m,b)=>rowHtml(m,t,0,null,b));
-  if(t.fu&&t.fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo DR)</h3></div><div class="fuera">${t.fu.map(([a,n,b])=>`<div><span><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></span></div>`).join('')}</div>`;
+  const fu=(t.fu||[]).filter(([a,n])=>!fuMal(a,n));if(fu.length)h+=`<div class="bar"><h3>Tidal también sugiere (no están en el catálogo DR)</h3></div><div class="fuera">${fu.map(([a,n,b])=>`<div><span><b>${esc(n)}</b><br><small>${esc(a)}${b?' · '+b+' BPM':''}</small></span></div>`).join('')}</div>`;
   view.innerHTML=h}
 const player=document.getElementById('player');let pframe=document.getElementById('pframe');const phint=document.getElementById('phint');
 /* Ojo: mandarle 'play' varias veces seguidas mientras carga hace que Tidal pida iniciar sesión.
@@ -410,7 +414,7 @@ document.addEventListener('pointerover',preEv,{passive:true});document.addEventL
 view.addEventListener('click',e=>{const ab=e.target.closest('[data-add]');if(ab){addItem(+ab.dataset.add);if(ab.dataset.go)pick(+ab.dataset.add,false);return}
   const pb=e.target.closest('[data-play]');if(pb){play(pb.dataset.play);return}const r=e.target.closest('.row');if(r)pick(+r.dataset.i,false)});
 view.addEventListener('keydown',e=>{if(e.target.closest('[data-play],[data-add]'))return;const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+r.dataset.i,false)}});
-view.addEventListener('change',e=>{if(e.target.id==='hide'){hideBad=e.target.checked;render()}});
+view.addEventListener('change',e=>{if(e.target.id==='hide'){hideBad=e.target.checked;try{localStorage.setItem('c100hide'+MODE,hideBad?'1':'0')}catch(x){}if(lastQ!=null)showList(search(lastQ));else render()}});
 trailEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;render()}});
 /* ---------- programación ---------- */
 const progPane=document.getElementById('progPane'),sugPane=document.getElementById('sugPane'),tabS=document.getElementById('tabS'),tabP=document.getElementById('tabP');
