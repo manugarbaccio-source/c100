@@ -183,7 +183,7 @@ body.playing .toast{bottom:130px}.toast.warn{background:var(--acc);color:#fff}.t
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
   <div class="tabs" role="tablist"><button class="tab" role="tab" id="tabS" aria-selected="true" type="button">Sugerencias</button><button class="tab" role="tab" id="tabP" aria-selected="false" type="button">Programación<small id="progSum"></small></button><span class="save" id="saveMsg" aria-live="polite"></span></div>
   <div id="sugPane">
-  <p class="hint" id="rulesHint">Reglas del finde: no puede ir si ya salió <b>ese mismo finde en Fin de Semana</b> (sáb 9 a 18, dom 10 a 18) (antes del programa) ni si salió en <b>Disco Retro el finde anterior</b>. Los que no cumplen quedan al final, marcados. Si va de día <b>después</b> del programa (por ejemplo, el domingo cuando armás el sábado), te aviso en amarillo. "Salieron juntos" = ya sonaron uno pegado al otro en La 100.</p>
+  <p class="hint" id="rulesHint">Reglas del finde: no puede ir si ya salió <b>ese mismo finde en Fin de Semana</b> (sáb 9 a 18, dom 10 a 18) (antes del programa) ni si salió en <b>Disco Retro el finde anterior</b>. Los que no cumplen quedan al final, marcados; los que salieron el finde anterior <b>a esta misma hora</b> no aparecen. Si va de día <b>después</b> del programa (por ejemplo, el domingo cuando armás el sábado), te aviso en amarillo. "Salieron juntos" = ya sonaron uno pegado al otro en La 100.</p>
   <div class="trail" id="trail"></div>
   <div id="view"></div>
   </div>
@@ -274,6 +274,11 @@ function rulesFDS(i){const t=byI.get(i);if(!t||t.tipo==='Nueva')return[];const l
 /* Disco Retro: salidas de día de este mismo finde (antes o después del programa) */
 function diaFinde(i){if(FDS)return[];const w=wk();return (playsBy.get(i)||[]).filter(p=>!p.dr&&p.sab===w).sort((a,b)=>a.ts-b.ts)}
 function diaDesp(i){const l=diaFinde(i).filter(p=>p.ts>=slotStartTs());return l.length?`también va este finde de día: ${l.map(fmt).join(' y ')}`:''}
+/* Disco Retro: salió el finde anterior a esta misma hora (±30 min del lugar donde entraría) → no se muestra */
+let slotC=0;
+function mismaHora(i,sec=slotC){if(FDS)return false;const w=wk();return (playsBy.get(i)||[]).some(p=>{if(!p.dr||Math.round((w-p.sab)/(7*DAY))!==1)return false;
+  const d=new Date(p.ts),x=d.getHours()*3600+d.getMinutes()*60+(d.getHours()<6?86400:0);return Math.round((x-sec)/3600)===0})}
+const ocTxt=n=>n?`<p class="hint">Oculté ${n} que ${n>1?'salieron':'salió'} a esta misma hora (${hm(slotC)}) el finde anterior.</p>`:'';
 function excep(i){if(!FDS)return null;const t=byI.get(i);if(!t||t.tipo==='Nueva')return null;const w=wk();return (playsBy.get(i)||[]).find(p=>!p.dr&&Math.round((w-p.sab)/(7*DAY))===2)||null}
 function fmt(p){const d=new Date(p.ts);return `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
 const slotSec=()=>{const it=sched(arm.get(ymd(new Date(target)))||[]);return it.length?Math.min(it[it.length-1].start+(it[it.length-1].d||DEFDUR),endOf(target)-60):startOf(target)};
@@ -307,7 +312,7 @@ const decTxt=()=>decSel.size?' · '+[...decSel].sort().map(decLbl).join(', '):''
 let lastQ=null;
 
 const FAM={'Disco':[['01',2],['12',1],['06',1],['11',1]],'Synth':[['02',2],['05',1],['06',1],['11',1]],'Pop':[['03',2],['11',2],['09',1]],'Rock':[['04',2],['12',2],['05',1]],'Alternativo':[['05',2],['02',1],['04',1]],'Dance':[['06',2],['02',1],['11',1]],'Castellano':[['08',2],['10',2],['09',2]],'Reggae':[['07',2],['05',1]]};
-const OE_SKIP=m=>!!m.asp||(hideBad&&rules(m.i).length>0),OE_EXTRA=(t,m)=>Math.min(2,Math.log10(1+(m.n||0)))+(t.voz&&t.voz===m.voz?.5:0)-(rules(m.i).length?100:0);
+const OE_SKIP=m=>!!m.asp||mismaHora(m.i)||(hideBad&&rules(m.i).length>0),OE_EXTRA=(t,m)=>Math.min(2,Math.log10(1+(m.n||0)))+(t.voz&&t.voz===m.voz?.5:0)-(rules(m.i).length?100:0);
 
 /* ---------- De otra época: familias de estilo que cruzan décadas ---------- */
 const famOf=new Map();for(const [f,l] of Object.entries(FAM))for(const [e,w] of l)(famOf.get(e)||famOf.set(e,[]).get(e)).push([f,w]);
@@ -345,9 +350,10 @@ function search(raw){const P=parseQ(raw);if(!P.w.length&&P.bpm==null&&!decSel.si
   r.sort((a,b)=>(P.bpm!=null?Math.abs(a.b-P.bpm)-Math.abs(b.b-P.bpm):0)||(b.s.startsWith(s)-a.s.startsWith(s))||((a.asp||0)-(b.asp||0))||(b.n-a.n)||a.s.localeCompare(b.s));
   return{...P,r}}
 function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;trail=[];drop.hidden=true;lastQ=[R.bpm!=null?R.bpm+' bpm':'',R.w.join(' ')].join(' ');
+  slotC=slotSec();const n0=R.r.length;R={...R,r:R.r.filter(m=>!mismaHora(m.i))};const ocL=n0-R.r.length+(R.oc||0);R.oc=ocL;
   const what=[R.bpm!=null?`${R.bpm-5} a ${R.bpm+5} BPM`:'',R.w.length?`"${R.w.join(' ')}"`:'',decSel.size?decTxt().slice(3):''].filter(Boolean).join(' · ');
   const ref={b:R.bpm};
-  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>lim?`<span class="hint">Muestro ${lim} de ${R.r.length}.</span>`:''}</div>`+
+  view.innerHTML=`<div class="bar"><h3>${R.r.length} ${R.r.length===1?"tema":"temas"} · ${esc(what)}</h3>${R.r.length>lim?`<span class="hint">Muestro ${lim} de ${R.r.length}.</span>`:''}</div>`+ocTxt(ocL)+
     (R.r.length?`<div class="list">${R.r.slice(0,lim).map(m=>rowHtml(m,ref,0,null,`<span class="lvl l0">${esc(m.c)}</span>`)).join('')}</div>${R.r.length>lim?`<p style="text-align:center;margin:14px 0"><button type="button" class="btn" id="masList">Ver ${Math.min(200,R.r.length-lim)} más (quedan ${R.r.length-lim})</button> <button type="button" class="btn" id="todoList">Ver todos</button></p>`:''}`:`<p class="empty">No hay temas con eso. Probá con otro BPM o estilo.</p>`);
   trailEl.innerHTML='';if(keepY==null)window.scrollTo({top:0,behavior:'smooth'});else window.scrollTo(0,keepY);const mb=document.getElementById('masList'),tb=document.getElementById('todoList');if(mb)mb.onclick=()=>showList(R,lim+200);if(tb)tb.onclick=()=>showList(R,R.r.length)}
 /* ---------- ficha ---------- */
@@ -361,7 +367,7 @@ function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),a
   return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||(co&&co[5]?`<span class="lvl l1">Juntos</span>`:`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`)}
     <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${diaDesp(m.i)?`<span class="artw">Ojo: ${esc(diaDesp(m.i))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span><span class="when">${whenHtml(m.i)}</span></div>`}
-function render(){
+function render(){slotC=slotSec();
   trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join(''):'';
   if(cur==null){view.innerHTML=`<p class="empty">Buscá un tema para ver qué puede ir después.</p>`;return}
   const t=byI.get(cur),l=(playsBy.get(cur)||[]).filter(p=>p.dr),r=rules(cur);
@@ -372,10 +378,11 @@ function render(){
   <div class="aired">${FDS?(()=>{const lf=(playsBy.get(t.i)||[]).filter(p=>!p.dr);return lf.length?`En Fin de Semana: <b>${t.n} veces</b>. Últimas: ${lf.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en Fin de Semana.</span>'})():t.asp?(l.length?`En DR de La 100 salió: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No está en el catálogo DR: salió en Aspen los findes.</span>'):l.length?`En Disco Retro: <b>${t.n} veces</b> en las planillas. Últimas al aire: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en DR.</span>'}</div></section>`;
   let rows=t.co.map((co,rank)=>{const m=byI.get(co[0]);return m&&{m,lv:co[1],co,rank,bad:rules(co[0]).length>0}}).filter(Boolean);
   if(hideBad)rows=rows.filter(x=>!x.bad);
+  const nOc=rows.length;rows=rows.filter(x=>!mismaHora(x.m.i));const oc=nOc-rows.length;
   rows=rows.filter(x=>decOk(x.m));
   rows.sort((a,b)=>(a.bad-b.bad)||(b.lv-a.lv)||((b.co[3]>0)-(a.co[3]>0))||((a.co[5]||0)-(b.co[5]||0))||((b.co[2]||0)-(a.co[2]||0))||(a.rank-b.rank));
-  const asr=(t.as||[]).map(([j,c])=>({m:byI.get(j),c})).filter(x=>x.m&&decOk(x.m));
-  h+=`<div class="bar"><h3>${t.asp?'Del catálogo DR, salieron pegados en Aspen':'Pueden ir después'} (${rows.length})${esc(decTxt())}</h3><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>
+  const asr=(t.as||[]).map(([j,c])=>({m:byI.get(j),c})).filter(x=>x.m&&decOk(x.m)&&!mismaHora(x.m.i));
+  h+=`<div class="bar"><h3>${t.asp?'Del catálogo DR, salieron pegados en Aspen':'Pueden ir después'} (${rows.length})${esc(decTxt())}</h3><label><input type="checkbox" id="hide" ${hideBad?'checked':''}> Ocultar los que no cumplen las reglas</label></div>${ocTxt(oc)}
   <div class="list">${rows.map(x=>rowHtml(x.m,t,x.lv,x.co)).join('')||'<p class="empty" style="padding:16px">Ninguna sugerida cumple las reglas este finde.</p>'}</div>`;
   if(asr.length){const ok=asr.filter(x=>!hideBad||!rules(x.m.i).length);h+=`<div class="bar"><h3>Sugerencias Aspen (${ok.length})</h3><span class="hint">No están en el catálogo DR; Aspen los pasó pegados a este tema un finde.</span></div><div class="list">${ok.map(x=>rowHtml(x.m,t,0,[0,0,0,0,x.c],'<span class="lvl la">Aspen</span>')).join('')}</div>`}
   h+=oeHtml(t,new Set(t.co.map(c=>c[0])),(m,b)=>rowHtml(m,t,0,null,b));
@@ -477,7 +484,7 @@ const rTk=s=>key(String(s||'').replace(/\(.*?\)|\[.*?\]/g,''));
 const rPen=i=>typeof rules==='function'?(rules(i).length?4:0):((playsBy.get(i)||[]).some(p=>{const d=dist(p);return d!==0&&Math.abs(d)<=2})?2:0);
 function replSug(k){const it=sched(curItems()),old=it[k],prev=it[k-1],next=it[k+1];if(!old)return[];
   const mp=x=>{const t=x&&x.i!=null&&byI.get(x.i);return new Map(t&&t.co?t.co.map(([j,lv])=>[j,(lv??1)+1]):[])};const P=mp(prev),N=mp(next),O=mp(old),ob=old.i!=null&&byI.get(old.i);
-  const out=[];for(const j of new Set([...P.keys(),...N.keys(),...O.keys()])){const m=byI.get(j);if(!m||j===old.i)continue;
+  const out=[];for(const j of new Set([...P.keys(),...N.keys(),...O.keys()])){const m=byI.get(j);if(!m||j===old.i||mismaHora(j,old.start))continue;
     if(it.some((x,z)=>z!==k&&(x.i===j||(rTk(x.t)===rTk(m.t)&&sameArt(x.a,m.a)))))continue;
     const p=P.get(j)||0,n=N.get(j)||0,o=O.get(j)||0,pen=rPen(j),ad=it.some((x,z)=>z!==k&&sameArt(x.a,m.a));
     const s=3*p+3*n+2*o-pen-(ad?6:0)-(ob&&ob.b&&m.b?Math.abs(ob.b-m.b)/20:0);
