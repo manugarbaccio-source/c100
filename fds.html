@@ -183,7 +183,7 @@ body.playing .toast{bottom:130px}.toast.warn{background:var(--acc);color:#fff}.t
   <div class="armo"><label for="fecha">Estoy armando el</label><input type="date" id="fecha"><b id="fechaTxt"></b></div>
   <div class="tabs" role="tablist"><button class="tab" role="tab" id="tabS" aria-selected="true" type="button">Sugerencias</button><button class="tab" role="tab" id="tabP" aria-selected="false" type="button">Programación<small id="progSum"></small></button><span class="save" id="saveMsg" aria-live="polite"></span></div>
   <div id="sugPane">
-  <p class="hint" id="rulesHint">Reglas del finde: no puede ir si ya salió <b>ese mismo finde en Fin de Semana</b> (sáb 9 a 18, dom 10 a 18) (antes del programa) ni si salió en <b>Disco Retro el finde anterior</b>. Los que no cumplen quedan al final, marcados. "Salieron juntos" = ya sonaron uno pegado al otro en La 100.</p>
+  <p class="hint" id="rulesHint">Reglas del finde: no puede ir si ya salió <b>ese mismo finde en Fin de Semana</b> (sáb 9 a 18, dom 10 a 18) (antes del programa) ni si salió en <b>Disco Retro el finde anterior</b>. Los que no cumplen quedan al final, marcados. Si va de día <b>después</b> del programa (por ejemplo, el domingo cuando armás el sábado), te aviso en amarillo. "Salieron juntos" = ya sonaron uno pegado al otro en La 100.</p>
   <div class="trail" id="trail"></div>
   <div id="view"></div>
   </div>
@@ -231,10 +231,18 @@ const endOf=day=>FDS?18*3600:new Date(day).getDay()===6?25*3600:24*3600;
 const hourly=(s0,items)=>{const keep=[];let a=0,acc=0;items.forEach((x,k)=>{acc+=(x.d||DEFDUR);if(x.f){for(let z=a;z<=k;z++)keep[z]=acc<=5400;a=k+1;acc=0}});let s=s0,hs=s0;return items.map((x,k)=>{const r={...x,start:s,h:Math.floor(hs/3600)};s+=(x.d||DEFDUR);if(x.f||(!keep[k]&&s-hs>=3600)){hs+=3600*Math.max(1,Math.floor((s-hs)/3600));s=hs}return r})};
 function sched(items,day=target){return hourly(startOf(day),items)}
 let playsBy=new Map();
+/* fichas dobles del mismo tema (misma grabación o mismo título y artista): comparten las salidas */
+const twins=(()=>{const tt=x=>key(String(x||'').replace(/\(.*?\)|\[.*?\]/g,'')),ws=a=>key(a).split(' ').filter(w=>w.length>3),g=new Map(),by=(k,t)=>(g.get(k)||g.set(k,[]).get(k)).push(t);
+  for(const t of T){if(t.tid)by('r'+t.tid,t);by('t'+tt(t.t),t)}
+  const par=new Map(),root=i=>{while(par.has(i))i=par.get(i);return i};
+  for(const l of g.values())for(let a=0;a<l.length;a++)for(let b=a+1;b<l.length;b++){const x=l[a],y=l[b],wx=ws(x.a),art=key(x.a)===key(y.a)||ws(y.a).some(w=>wx.includes(w)),k1=tt(x.t),k2=tt(y.t);
+    if(art&&(k1===k2||(x.tid&&x.tid===y.tid&&k1.slice(0,4)===k2.slice(0,4)))){const r1=root(x.i),r2=root(y.i);if(r1!==r2)par.set(r1,r2)}}
+  const o=new Map();for(const t of T){const r=root(t.i);(o.get(r)||o.set(r,[]).get(r)).push(t.i)}return [...o.values()].filter(l=>l.length>1)})();
 function index(){playsBy=new Map();for(const [i,l] of hist)playsBy.set(i,l.slice());
   for(const [mp,isDR] of [[arm,!FDS],[otherArm,FDS]])for(const [day,items] of mp){const d0=+new Date(day+'T00:00:00'),prog=+new Date(day+'T12:00:00');
     const sc=hourly(isDR?18*3600:(new Date(prog).getDay()===0?10:9)*3600,items);
     for(const x of sc){if(x.i==null)continue;const ts=d0+x.start*1000;(playsBy.get(x.i)||playsBy.set(x.i,[]).get(x.i)).push({ts,dr:isDR,sab:satOf(prog),prog,src:mp===arm?'armado':'armado '+(isDR?'DR':'FdS')})}}
+  for(const g of twins){const m=new Map();for(const i of g)for(const p of playsBy.get(i)||[])m.set(p.ts+'|'+p.dr,p);for(const i of g)playsBy.set(i,[...m.values()])}
   for(const l of playsBy.values())l.sort((a,b)=>b.ts-a.ts)}
 index();
 if(FDS){document.getElementById('ttl').firstChild.textContent='Fin de Semana';const sw=document.getElementById('swap');sw.href='dr.html';sw.textContent='Disco Retro →';document.title='Fin de Semana · C100';
@@ -264,6 +272,9 @@ function rulesFDS(i){const t=byI.get(i);if(!t||t.tipo==='Nueva')return[];const l
   else{const o=l.find(p=>p.sab===w);if(o)out.push(`ya salió este finde (${fmt(o)})`)}
   const p1=l.find(p=>Math.round((w-p.sab)/(7*DAY))===1);if(p1)out.push(`salió el finde anterior (${fmt(p1)})`);
   return out}
+/* Disco Retro: salidas de día de este mismo finde (antes o después del programa) */
+function diaFinde(i){if(FDS)return[];const w=wk();return (playsBy.get(i)||[]).filter(p=>!p.dr&&p.sab===w).sort((a,b)=>a.ts-b.ts)}
+function diaDesp(i){const l=diaFinde(i).filter(p=>p.ts>=slotStartTs());return l.length?`también va este finde de día: ${l.map(fmt).join(' y ')}`:''}
 function excep(i){if(!FDS)return null;const t=byI.get(i);if(!t||t.tipo==='Nueva')return null;const w=wk();return (playsBy.get(i)||[]).find(p=>!p.dr&&Math.round((w-p.sab)/(7*DAY))===2)||null}
 function fmt(p){const d=new Date(p.ts);return `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
 const slotSec=()=>{const it=sched(arm.get(ymd(new Date(target)))||[]);return it.length?Math.min(it[it.length-1].start+(it[it.length-1].d||DEFDUR),endOf(target)-60):startOf(target)};
@@ -343,13 +354,13 @@ function showList(R,lim=200){const keepY=lim>200?window.scrollY:null;cur=null;tr
 /* ---------- ficha ---------- */
 const view=document.getElementById('view'),trailEl=document.getElementById('trail');let cur=null,trail=[],hideBad=false;
 function pick(i,fresh){cur=i;{const z=byI.get(i);if(z&&z.tid)setTimeout(()=>precargar(z.tid),0)}lastQ=null;oeLim=20;drop.hidden=true;q.value='';hits=[];if(fresh)trail=[i];else{const k=trail.indexOf(i);if(k>=0)trail=trail.slice(0,k+1);else trail.push(i)}render();window.scrollTo({top:0,behavior:'smooth'})}
-function whenHtml(i){const p=lastDR(i);if(!p)return `<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
-  return `<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
+function whenHtml(i){const df=diaFinde(i),dia=df.length?`<span class="recent">${df.map(x=>esc(fmt(x))).join('<br>')}</span><small>este finde, de día</small>`:'';const p=lastDR(i);if(!p)return dia+`<span class="never">Nunca en ${FDS?'FdS':'DR'}</span>`;const n=weeks(p);
+  return dia+`<span class="${Math.abs(n)<=1?'recent':''}">${esc(fmt(p))}</span><small>${relW(n)} · ${hd(p)}${p.src==='armado'?' · armado':''}</small>`}
 function rowHtml(m,t,lv,co,badge){const d=(m.b&&t.b)?m.b-t.b:null,r=rules(m.i),ad=artDup(m.i);
   const j=co?[co[3]?`Salieron juntos ${co[3]} ${co[3]>1?'veces':'vez'}`:'',co[2]?`en tus DR ${co[2]}`:'',co[4]?`en Aspen ${co[4]}`:''].filter(Boolean).join(' · '):'';
   const ex=r.length?null:excep(m.i);
   return `<div class="row ${r.length?'blk2':''} ${ex?'exc':''}" tabindex="0" role="button" data-i="${m.i}">${badge||(co&&co[5]?`<span class="lvl l1">Juntos</span>`:`<span class="lvl l${lv}">${['Parecido','Bien','Muy bien'][lv]}</span>`)}
-    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
+    <span class="nm"><button type="button" class="add" data-add="${m.i}" data-go="1" aria-label="Agregar ${esc(m.t)} y seguir desde ahí">+</button>${m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(m.t)}">▶</button>`:''}<span class="tx"><b>${esc(m.t)}</b> <span style="color:var(--mute)">${esc(m.a)}</span><small>${esc(m.c)} · ${esc(m.e)}${m.dec?' · '+esc(m.dec):''}</small>${j?`<span class="junt">${esc(j)}</span>`:''}${r.length?`<span class="rule">No va: ${esc(r.join(' · '))}</span>`:''}${ex?`<span class="exrule">Excepción: salió hace 2 findes (${esc(fmt(ex))}). Va solo si vos lo elegís.</span>`:''}${diaDesp(m.i)?`<span class="artw">Ojo: ${esc(diaDesp(m.i))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}${m.tipo==='Nueva'?'<span class="junt">Nueva: puede repetir</span>':''}</span></span>
     <span class="bpm">${m.b?m.b:'—'}<small>${d==null?'':(d>0?'+':'')+d+' BPM'}</small></span><span class="when">${whenHtml(m.i)}</span></div>`}
 function render(){
   trailEl.innerHTML=trail.length>1?`<span class="stat">Bloque:</span>`+trail.map((i,k)=>`<button type="button" data-i="${i}" class="${i===cur?'cur':''}">${k+1}. ${esc(byI.get(i).t)}</button>`).join(''):'';
@@ -357,7 +368,7 @@ function render(){
   const t=byI.get(cur),l=(playsBy.get(cur)||[]).filter(p=>p.dr),r=rules(cur);
   let h=`<section class="card"><h2>${esc(t.t)}</h2><div class="who">${esc(t.a)}${t.y?' · '+esc(t.y):''}</div>
   <div class="tags">${t.asp?`<span class="tag asp">Sugerencia Aspen · ${t.n} salidas de finde en Aspen</span>`:''}<span class="tag">${esc(t.c)}</span><span class="tag">${esc(t.e)}</span>${t.dec?`<span class="tag">${esc(t.dec)}</span>`:''}${t.voz?`<span class="tag">Voz ${esc(t.voz)}</span>`:''}${t.b?`<span class="tag">${t.b} BPM</span>`:''}${t.k?`<span class="tag">Tono ${esc(t.k)}</span>`:''}${t.d?`<span class="tag">${fdur(t.d)}</span>`:''}</div>
-  ${r.length?`<div class="warnbox">Para el ${esc(dm(new Date(target)))} no va: ${esc(r.join(' · '))}.</div>`:excep(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Excepción: salió hace 2 findes (${esc(fmt(excep(t.i)))}). Va solo si vos lo elegís.</div>`:''}${artDup(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Ojo: ${esc(artDup(t.i))}.</div>`:''}${t.tipo?`<span class="tag" style="display:inline-block;margin-top:10px">${t.tipo==='Nueva'?'Nueva (últimos 4 años): puede salir de un día al otro':'Retro: no repite por 2 findes'}</span>`:''}
+  ${r.length?`<div class="warnbox">Para el ${esc(dm(new Date(target)))} no va: ${esc(r.join(' · '))}.</div>`:excep(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Excepción: salió hace 2 findes (${esc(fmt(excep(t.i)))}). Va solo si vos lo elegís.</div>`:''}${diaDesp(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Ojo: ${esc(diaDesp(t.i))}.</div>`:''}${artDup(t.i)?`<div class="warnbox" style="background:#ffcf5c22;border-color:#ffcf5c66">Ojo: ${esc(artDup(t.i))}.</div>`:''}${t.tipo?`<span class="tag" style="display:inline-block;margin-top:10px">${t.tipo==='Nueva'?'Nueva (últimos 4 años): puede salir de un día al otro':'Retro: no repite por 2 findes'}</span>`:''}
   <div class="listen"><button type="button" class="btn pri" data-add="${t.i}">+ Agregar a la programación</button>${t.tid?`<button type="button" class="btn" data-play="${t.tid}">▶ Escuchar</button><a href="https://tidal.com/browse/track/${t.tid}" target="_blank" rel="noopener">Abrir en Tidal</a>`:''}</div>
   <div class="aired">${FDS?(()=>{const lf=(playsBy.get(t.i)||[]).filter(p=>!p.dr);return lf.length?`En Fin de Semana: <b>${t.n} veces</b>. Últimas: ${lf.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en Fin de Semana.</span>'})():t.asp?(l.length?`En DR de La 100 salió: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No está en el catálogo DR: salió en Aspen los findes.</span>'):l.length?`En Disco Retro: <b>${t.n} veces</b> en las planillas. Últimas al aire: ${l.slice(0,4).map(p=>esc(fmt(p))+' ('+relW(weeks(p))+')').join(' · ')}`:'<span class="never">No tiene salidas fechadas en DR.</span>'}</div></section>`;
   let rows=t.co.map((co,rank)=>{const m=byI.get(co[0]);return m&&{m,lv:co[1],co,rank,bad:rules(co[0]).length>0}}).filter(Boolean);
@@ -415,7 +426,7 @@ function changed(){pend.add(pday());index();render();renderProg();setSave('Guard
 async function flush(){for(const p of [...pend]){const items=(arm.get(p)||[]).map((x,k)=>({pos:k,i:x.i,a:x.a,t:x.t,d:x.d,f:!!x.f}));
   const r=await sb.rpc(CFG.rpc,{p,items});if(r.error){setSave('No se pudo guardar: '+r.error.message,true);return}pend.delete(p)}setSave('Guardado ✓')}
 function addItem(i){const m=byI.get(i);if(!m)return;const tk=s=>key(String(s||'').replace(/\(.*?\)|\[.*?\]/g,''));const ya=sched(curItems()).find(x=>x.i===m.i||(tk(x.t)===tk(m.t)&&sameArt(x.a,m.a)));if(ya){toast(`No se agregó: ${m.t} ya está en la programación a las ${hm(ya.start)}`,true);return}const r=rules(i),ad=artDup(i);const it=curItems().slice();it.push({i:m.i,a:m.a,t:m.t,d:m.d||null});arm.set(pday(),it);lastAdd={p:pday(),i:m.i};
-  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':ad?' (ojo: artista repetido ese día)':''}`,false,()=>{const it2=curItems().slice(),j=it2.map(y=>y.i).lastIndexOf(m.i);if(j<0)return;it2.splice(j,1);arm.set(pday(),it2);toast('Quitado: '+m.t);changed()});changed()}
+  const sc=sched(it),x=sc[sc.length-1];toast(`Agregado a las ${hm(x.start)} · ${m.t}${r.length?' (ojo: '+r[0]+')':diaDesp(i)?' (ojo: '+diaDesp(i)+')':ad?' (ojo: artista repetido ese día)':''}`,false,()=>{const it2=curItems().slice(),j=it2.map(y=>y.i).lastIndexOf(m.i);if(j<0)return;it2.splice(j,1);arm.set(pday(),it2);toast('Quitado: '+m.t);changed()});changed()}
 function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
   const START=startOf(target),total=n?it[n-1].start+(it[n-1].d||DEFDUR)-START:0,falta=END-START-total;
   document.getElementById('progSum').textContent=n?` · ${n} temas · ${falta>=0?'faltan '+fdur(falta):'sobran '+fdur(-falta)}`:'';
@@ -428,7 +439,7 @@ function renderProg(){const it=sched(curItems()),n=it.length,END=endOf(target);
     if(b!==blk){blk=b;nb=0;const inb=it.filter(y=>y.h===b);blkSum=inb.reduce((a,y)=>a+(y.d||DEFDUR),0);h+=`</div><div class="blk"><span>${String(b%24).padStart(2,'0')} hs</span><small>${inb.length} temas · ${Math.round(blkSum/60)} min${blkSum>3600&&inb[inb.length-1].f?` · <b class="pasa">se pasa ${fdur(blkSum-3600)}</b>`:''}</small></div><div class="plist">`}
     const m=byI.get(x.i),r=x.i!=null?rules(x.i).filter(s=>s!=='ya está en este programa'):[],ad=x.i!=null?artDup(x.i,k):'';
     h+=`<div class="prow ${x.start>=END?'over':''}" data-k="${k}" data-h="${b}"><span class="ph"><button type="button" class="grip" data-drag="${k}" aria-label="Arrastrar para mover" title="Arrastrar para mover"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><span class="pn">${++nb}</span>${hm(x.start)}</span>
-      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}</span></span>
+      <span class="nm">${m&&m.tid?`<button type="button" class="play" data-play="${m.tid}" aria-label="Escuchar ${esc(x.t)}">▶</button>`:''}<span class="tx" data-go="${x.i??''}" role="button" tabindex="0"><b>${esc(x.t)}</b><small>${esc(x.a)}</small>${r.length?`<span class="rule">Ojo: ${esc(r.join(' · '))}</span>`:''}${x.i!=null&&diaDesp(x.i)?`<span class="artw">Ojo: ${esc(diaDesp(x.i))}</span>`:''}${ad?`<span class="artw">Ojo: ${esc(ad)}</span>`:''}</span></span>
       <span class="bpm">${m&&m.b?m.b+' BPM':''}</span><span class="pd">${fdur(x.d||DEFDUR)}${x.d?'':'*'}</span>
       <span class="pact"><button type="button" data-mv="${k}" data-dir="-1" aria-label="Subir">↑</button><button type="button" data-mv="${k}" data-dir="1" aria-label="Bajar">↓</button><button type="button" data-fin="${k}" class="${x.f?'on':''}" title="${x.f?'Hora terminada acá (tocá para deshacer)':'Terminar la hora con este tema'}" aria-label="Terminar la hora con este tema">⏭</button><button type="button" data-rp="${k}" title="Reemplazar por otro tema" aria-label="Reemplazar por otro tema">⇄</button><button type="button" data-rm="${k}" aria-label="Quitar">✕</button></span></div>${x.f&&blkSum<3300?'<div class="finh">Hora terminada a mano</div>':''}`});
   h+='</div>';const last=it[n-1];
@@ -472,7 +483,7 @@ function replSug(k){const it=sched(curItems()),old=it[k],prev=it[k-1],next=it[k+
     const p=P.get(j)||0,n=N.get(j)||0,o=O.get(j)||0,pen=rPen(j),ad=it.some((x,z)=>z!==k&&sameArt(x.a,m.a));
     const s=3*p+3*n+2*o-pen-(ad?6:0)-(ob&&ob.b&&m.b?Math.abs(ob.b-m.b)/20:0);
     const why=[p?'va después de '+prev.t:'',n?'engancha con '+next.t:'',o?'parecido al que sacás':''].filter(Boolean).join(' · ');
-    out.push({m,s,why,warn:[pen?'salió hace poco':'',ad?'artista ya está ese día':''].filter(Boolean).join(' · ')})}
+    out.push({m,s,why,warn:[pen?rules(j)[0]:diaDesp(j),ad?'artista ya está ese día':''].filter(Boolean).join(' · ')})}
   return out.sort((a,b)=>b.s-a.s).slice(0,5)}
 function replRes(d){const k=+d.dataset.k,P=parseQ(d.querySelector('input').value),box=d.querySelector('.rres');if(!P.w.length&&P.bpm==null){const sg=replSug(k);
     box.innerHTML=sg.length?`<p class="rsh">Sugeridos para este lugar</p>`+sg.map(({m,why,warn})=>`<button type="button" data-rpick="${m.i}"><b>${esc(m.t)}</b><small>${esc(m.a)}${m.b?' · '+m.b+' BPM':''}${m.d?' · '+fdur(m.d):''}</small><small class="why">${esc(why)}</small>${warn?`<small class="rw">Ojo: ${esc(warn)}</small>`:''}</button>`).join(''):'<p class="hint">No tengo sugerencias para este lugar: buscalo arriba.</p>';return}
