@@ -289,7 +289,7 @@ function lastDR(i){const l=(playsBy.get(i)||[]).filter(p=>FDS?!p.dr:p.dr);if(!l.
 const q=document.getElementById('q'),drop=document.getElementById('drop');let hits=[],hi=0;
 function find(s){return String(s||'').trim()?search(s).r.slice(0,8):[]}
 function showDrop(){if(!hits.length){drop.hidden=true;return}
-  drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${t.asp?'Aspen · ':''}${esc(t.c)} · ${esc(t.e)}</small></button>`).join('');drop.hidden=false}
+  drop.innerHTML=hits.map((t,k)=>`<button type="button" role="option" data-i="${t.i}" aria-selected="${k===hi}">${esc(t.a)} – ${esc(t.t)}<small>${t.asp?'Aspen · ':''}${esc(t.c)} · ${esc(t.e)}</small>${rules(t.i).length?`<small style="color:#ff8f7a">No va: ${esc(rules(t.i)[0])}</small>`:''}</button>`).join('');drop.hidden=false}
 q.addEventListener('input',()=>{hits=find(q.value);hi=0;showDrop()});
 q.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&hits.length){hi=(hi+1)%hits.length;showDrop();e.preventDefault()}
   else if(e.key==='ArrowUp'&&hits.length){hi=(hi-1+hits.length)%hits.length;showDrop();e.preventDefault()}
@@ -500,7 +500,7 @@ function replRes(d){const k=+d.dataset.k,P=parseQ(d.querySelector('input').value
   let r=T.filter(t=>P.w.every(x=>t.s.includes(x)||t.tg.includes(x)));if(P.bpm!=null)r=r.filter(t=>t.b&&Math.abs(t.b-P.bpm)<=5);const s=P.w.join(' ');
   r.sort((a,b)=>(b.s.startsWith(s)-a.s.startsWith(s))||a.s.localeCompare(b.s));const sc=sched(curItems());
   box.innerHTML=r.slice(0,12).map(m=>{const ya=sc.find((x,j)=>j!==k&&(x.i===m.i||(rTk(x.t)===rTk(m.t)&&sameArt(x.a,m.a))));
-    return `<button type="button" data-rpick="${m.i}" ${ya?'disabled':''}><b>${esc(m.t)}</b><small>${esc(m.a)}${m.b?' · '+m.b+' BPM':''}${m.d?' · '+fdur(m.d):''}${ya?' · ya está a las '+hm(ya.start):''}</small></button>`}).join('')||'<p class="hint">No encontré nada con eso.</p>'}
+    return `<button type="button" data-rpick="${m.i}" ${ya?'disabled':''}><b>${esc(m.t)}</b><small>${esc(m.a)}${m.b?' · '+m.b+' BPM':''}${m.d?' · '+fdur(m.d):''}${ya?' · ya está a las '+hm(ya.start):''}</small>${!ya&&rules(m.i).length?`<small class="rw">No va: ${esc(rules(m.i)[0])}</small>`:''}</button>`}).join('')||'<p class="hint">No encontré nada con eso.</p>'}
 function replDo(k,i){const m=byI.get(i);if(!m)return;const it=curItems().slice(),old=it[k];if(!old)return;it[k]={i:m.i,a:m.a,t:m.t,d:m.d||null,f:!!old.f};arm.set(pday(),it);lastAdd={p:pday(),i:m.i};
   toast(`Reemplazado: ${old.t} → ${m.t}`,false,()=>{const it2=curItems().slice(),j=it2.findIndex(y=>y.i===m.i);if(j<0)return;it2[j]={...old,f:!!it2[j].f};arm.set(pday(),it2);toast('Vuelve: '+old.t);changed()});changed()}
 progPane.addEventListener('click',async e=>{const t=e.target;
@@ -516,6 +516,14 @@ progPane.addEventListener('click',async e=>{const t=e.target;
   const go=t.closest('[data-go]');if(go&&go.dataset.go!==''){showTab(false);pick(+go.dataset.go,true);return}
   if(t.id==='pcopy'){const txt=sched(curItems()).map(x=>`${hm(x.start)}  ${x.a} - ${x.t}`).join('\n');try{await navigator.clipboard.writeText(txt);toast('Programación copiada ✓')}catch(err){toast('No se pudo copiar')}}});
 document.getElementById('refresh').addEventListener('click',async()=>{try{if(pend.size){clearTimeout(saveT);await flush()}await loadArm();index();render();renderProg();toast('Actualizado ✓')}catch(err){toast('No se pudo actualizar: '+(err.message||err))}});
+/* se pone al día sola: al volver a la página y cada minuto (si no hay nada a medio guardar) */
+let qBusy=false,qLast=Date.now();const armTxt=()=>JSON.stringify([[...arm],[...otherArm]]);
+async function alDia(){if(qBusy||document.hidden||pend.size||drg||progPane.querySelector('.repl')||Date.now()-qLast<4000)return;qBusy=true;
+  try{const was=armTxt(),a=await loadTab(CFG.table),o=await loadTab(CFG.other);qLast=Date.now();
+    if(pend.size||drg||progPane.querySelector('.repl')||armTxt()!==was||JSON.stringify([[...a],[...o]])===was)return;
+    arm=a;otherArm=o;index();const y=window.scrollY;if(lastQ!=null)showList(search(lastQ));else render();renderProg();window.scrollTo(0,y);toast('Había cambios en la programación: ya está al día ✓')}
+  catch(e){}finally{qBusy=false}}
+window.addEventListener('focus',alDia);document.addEventListener('visibilitychange',alDia);setInterval(alDia,60000);
 const lastAir=Math.max(...[...hist.values()].flat().map(p=>p.ts));
 const nA=T.filter(t=>t.asp).length;document.getElementById('stat').textContent=`${T.length-nA} temas${nA?` + ${nA} sugerencias Aspen`:''} · historial al aire hasta ${dm(new Date(lastAir))}`;
 document.getElementById('foot').textContent=`${FDS?'Catálogo Fin de Semana':'Catálogo DR'}: ${T.length} temas (${T.filter(t=>t.tid).length} encontrados en Tidal). Emisiones del historial de La 100 hasta ${dm(new Date(lastAir))}; lo que armes acá cuenta para las reglas. Datos generados el ${D.generado.split('-').reverse().join('/')}.`;
